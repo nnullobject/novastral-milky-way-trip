@@ -1,0 +1,3753 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>NovAstral — CosmoWeaver 專輯宣傳與天體科普互動星海</title>
+
+  <!-- Google Fonts: Space Grotesk + Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Firebase Realtime Database (compat 版 CDN，避免破壞 inline onclick) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+  <!-- MediaPipe Hands 即時手部動作偵測（defer 載入，不阻塞主畫面與既有功能） -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js" crossorigin="anonymous" defer></script>
+
+  <style>
+    :root {
+      --bg-deep: #080914;
+      --accent-purple: #a78bfa;
+      --accent-blue: #818cf8;
+      --accent-gold: #fde047;
+      --accent-pink: #f472b6;
+      --hands-scale: 1;
+      --hands-y: 0px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100vh;
+      min-height: 100dvh;
+      font-family: 'Space Grotesk', 'Noto Sans TC', sans-serif;
+      background: radial-gradient(circle at 22% 16%, #1c1945 0%, #10132b 48%, #080914 100%);
+      color: #f8fafc;
+      overflow-x: hidden;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    /* 觸控體驗最佳化與防止 iOS Safari 聚焦自動放大 */
+    button, a, [role="button"], .stage-star-btn, .quiz-opt-btn {
+      touch-action: manipulation;
+    }
+
+    input, textarea, select {
+      font-size: 16px;
+    }
+    @media (min-width: 768px) {
+      input:not([type="checkbox"]):not([type="color"]):not([type="range"]),
+      textarea, select {
+        font-size: 0.875rem;
+      }
+    }
+
+    /* 安全區域支援 */
+    #mainHeader {
+      padding-top: env(safe-area-inset-top);
+      padding-left: env(safe-area-inset-left);
+      padding-right: env(safe-area-inset-right);
+    }
+
+    #stageContainer {
+      min-height: calc(100vh - 64px);
+      min-height: calc(100dvh - 64px - env(safe-area-inset-top));
+      padding-left: max(0.875rem, env(safe-area-inset-left));
+      padding-right: max(0.875rem, env(safe-area-inset-right));
+      padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+    }
+
+    #exitProjectionPill {
+      bottom: max(1rem, env(safe-area-inset-bottom));
+      right: max(1rem, env(safe-area-inset-right));
+    }
+
+    /* 玻璃擬態卡片 */
+    .glass-card {
+      background: rgba(16, 19, 43, 0.72);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(167, 139, 250, 0.25);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .glass-pill {
+      background: rgba(16, 19, 43, 0.68);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(167, 139, 250, 0.3);
+    }
+
+    /* 頂部導覽列手機/平板自適應膠囊按鈕 */
+    .header-action-btn {
+      font-size: clamp(0.7rem, 2.2vw, 0.78rem);
+      padding: clamp(0.35rem, 1.2vw, 0.45rem) clamp(0.55rem, 2vw, 0.8rem);
+      min-height: 36px;
+      white-space: nowrap;
+    }
+
+    /* NovAstral 標準字呼吸光暈動畫 */
+    .novastral-logo-img {
+      max-width: min(92vw, 390px);
+      max-height: 28dvh;
+      width: 100%;
+      height: auto;
+      object-fit: contain;
+      filter: drop-shadow(0 0 18px rgba(167, 139, 250, 0.55)) drop-shadow(0 0 34px rgba(253, 224, 71, 0.28));
+      animation: logoBreathe 5.2s ease-in-out infinite;
+      user-select: none;
+      -webkit-user-drag: none;
+      will-change: transform, filter;
+    }
+    @media (min-width: 640px) {
+      .novastral-logo-img { max-width: min(82vw, 560px); }
+    }
+    @media (min-width: 1024px) {
+      .novastral-logo-img { max-width: min(720px, 88vw); }
+    }
+    @keyframes logoBreathe {
+      0%, 100% {
+        transform: translateY(0px) scale(1);
+        filter: drop-shadow(0 0 18px rgba(167, 139, 250, 0.52)) drop-shadow(0 0 32px rgba(253, 224, 71, 0.24));
+      }
+      50% {
+        transform: translateY(-7px) scale(1.018);
+        filter: drop-shadow(0 0 28px rgba(167, 139, 250, 0.78)) drop-shadow(0 0 46px rgba(253, 224, 71, 0.42));
+      }
+    }
+
+    /* 首頁小星星飄動與氣泡比例 */
+    .landing-mascot-size {
+      width: clamp(128px, 34vw, 215px);
+      height: clamp(128px, 34vw, 215px);
+    }
+    .landing-speech-bubble {
+      max-width: min(88vw, 350px);
+    }
+    .float-mascot {
+      animation: floatMascot 4.2s ease-in-out infinite;
+    }
+    @keyframes floatMascot {
+      0%, 100% { transform: translateY(0px) rotate(-1.5deg); }
+      50% { transform: translateY(-13px) rotate(1.5deg); }
+    }
+
+    /* 星海背景預設深藍漸變深空（背景圖改由 Canvas 動態繪製，支援壓暗與隨縮放微微連動） */
+    #seaCanvas {
+      background: radial-gradient(circle at 22% 16%, #1c1945 0%, #10132b 48%, #080914 100%);
+    }
+
+    /* 答題背景覆蓋層 */
+    #quizBgOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      background-image: url('https://i.meee.com.tw/xHuG8uj.jpg');
+      background-size: cover;
+      background-position: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.6s ease;
+    }
+    #quizBgOverlay::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(8, 9, 20, 0.68) 0%, rgba(16, 19, 43, 0.78) 55%, rgba(8, 9, 20, 0.88) 100%);
+    }
+    #quizBgOverlay.active {
+      opacity: 1;
+    }
+
+    /* 答題區與選項 */
+    #stageQuiz {
+      width: min(94vw, 680px);
+    }
+    .quiz-opt-btn {
+      min-height: 46px;
+      transition: transform 0.16s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+    .quiz-opt-btn:hover:not(:disabled) {
+      transform: translateX(4px);
+    }
+    .timer-svg-wrap {
+      width: clamp(48px, 12vw, 64px);
+      height: clamp(48px, 12vw, 64px);
+    }
+
+    /* === 修改1：答題上方小星星吉祥物（全裝置皆可見）與答對跳躍／答錯搖晃 === */
+    .quiz-mascot-wrap {
+      position: relative;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 68px;
+      margin-bottom: 0.4rem;
+    }
+    @media (min-width: 640px) {
+      .quiz-mascot-wrap {
+        height: 88px;
+        margin-bottom: 0.55rem;
+      }
+    }
+    .quiz-mascot-img {
+      height: 58px;
+      width: auto;
+      object-fit: contain;
+      filter: drop-shadow(0 6px 16px rgba(167, 139, 250, 0.5));
+      will-change: transform, filter;
+      transform-origin: center bottom;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+    @media (min-width: 640px) {
+      .quiz-mascot-img {
+        height: 78px;
+      }
+    }
+
+    /* 答對：歡樂跳躍 + 金色光暈 */
+    .mascot-jump {
+      animation: mascotJump 0.78s cubic-bezier(0.28, 0.84, 0.42, 1) forwards;
+    }
+    @keyframes mascotJump {
+      0% {
+        transform: translateY(0) scale(1, 1) rotate(0deg);
+        filter: drop-shadow(0 6px 16px rgba(167, 139, 250, 0.5));
+      }
+      14% {
+        transform: translateY(4px) scale(1.12, 0.88) rotate(-2deg);
+        filter: drop-shadow(0 4px 18px rgba(253, 224, 71, 0.75));
+      }
+      38% {
+        transform: translateY(-28px) scale(0.92, 1.1) rotate(5deg);
+        filter: drop-shadow(0 0 28px rgba(253, 224, 71, 0.95)) drop-shadow(0 0 42px rgba(167, 139, 250, 0.65));
+      }
+      58% {
+        transform: translateY(-22px) scale(0.96, 1.04) rotate(-4deg);
+        filter: drop-shadow(0 0 24px rgba(253, 224, 71, 0.9));
+      }
+      76% {
+        transform: translateY(2px) scale(1.06, 0.94) rotate(1deg);
+        filter: drop-shadow(0 6px 18px rgba(253, 224, 71, 0.6));
+      }
+      100% {
+        transform: translateY(0) scale(1, 1) rotate(0deg);
+        filter: drop-shadow(0 6px 16px rgba(167, 139, 250, 0.5));
+      }
+    }
+
+    /* 答錯：左右微微晃動 */
+    .mascot-sway-wrong {
+      animation: mascotSwayWrong 0.72s ease-in-out forwards;
+    }
+    @keyframes mascotSwayWrong {
+      0% {
+        transform: translateX(0) rotate(0deg);
+        filter: drop-shadow(0 6px 16px rgba(167, 139, 250, 0.5));
+      }
+      16% {
+        transform: translateX(-8px) rotate(-5deg);
+        filter: drop-shadow(0 4px 16px rgba(244, 114, 182, 0.58));
+      }
+      34% {
+        transform: translateX(8px) rotate(5deg);
+        filter: drop-shadow(0 4px 16px rgba(244, 114, 182, 0.52));
+      }
+      52% {
+        transform: translateX(-6px) rotate(-3.5deg);
+        filter: drop-shadow(0 4px 14px rgba(129, 140, 248, 0.45));
+      }
+      72% {
+        transform: translateX(5px) rotate(2.5deg);
+        filter: drop-shadow(0 4px 14px rgba(129, 140, 248, 0.45));
+      }
+      88% {
+        transform: translateX(-2px) rotate(-1deg);
+      }
+      100% {
+        transform: translateX(0) rotate(0deg);
+        filter: drop-shadow(0 6px 16px rgba(167, 139, 250, 0.5));
+      }
+    }
+
+    /* 答對星芒小火花 */
+    .quiz-sparkle {
+      position: absolute;
+      pointer-events: none;
+      font-size: 16px;
+      animation: sparkleRise 0.85s ease-out forwards;
+    }
+    @keyframes sparkleRise {
+      0% { opacity: 0; transform: translate(0, 0) scale(0.4); }
+      25% { opacity: 1; transform: translate(var(--sx), -10px) scale(1.1); }
+      100% { opacity: 0; transform: translate(calc(var(--sx) * 1.45), -44px) scale(0.6); }
+    }
+
+    /* 成績卡片比例 */
+    #stageScoreScreen > div {
+      width: min(92vw, 540px);
+      max-height: 86dvh;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      margin: 0 auto;
+    }
+
+    /* =========================================
+       分層捧星舞台 & 2.98s 四階段電影感登場動畫
+       ========================================= */
+    .creation-stage {
+      position: relative;
+      width: min(92vw, 50dvh, 440px);
+      aspect-ratio: 1 / 1;
+      margin: 0 auto;
+      transform-origin: center center;
+      will-change: transform, opacity;
+    }
+    @media (min-width: 640px) {
+      .creation-stage { width: min(82vw, 58dvh, 520px); }
+    }
+    @media (min-width: 1024px) {
+      .creation-stage { width: 100%; max-width: 460px; }
+    }
+
+    .creation-stage.camera-pan-down {
+      animation: stagePanDown 1.75s cubic-bezier(0.32, 0.01, 0.62, 1) forwards;
+    }
+    @keyframes stagePanDown {
+      0%   { transform: translateY(0) scale(1); opacity: 1; }
+      20%  { transform: translateY(6vh) scale(0.96); opacity: 0.96; }
+      100% { transform: translateY(105vh) scale(0.76); opacity: 0; }
+    }
+
+    /* 層級 10：星塵本體 */
+    #mascotBodyWrap {
+      position: absolute;
+      inset: 0;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      transform-origin: 50% 42%;
+    }
+    #mascotBodyImg {
+      width: 96%;
+      height: 96%;
+      object-fit: contain;
+      filter: drop-shadow(0 12px 30px rgba(129, 140, 248, 0.35));
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+
+    /* 層級 20：金黃色環境光暈 */
+    #goldenAuraLayer {
+      position: absolute;
+      left: 50%;
+      top: 60%;
+      width: 82%;
+      height: 44%;
+      transform: translate(-50%, -50%);
+      z-index: 20;
+      border-radius: 999px;
+      background: radial-gradient(ellipse at center, rgba(253, 224, 71, 0.42) 0%, rgba(250, 204, 21, 0.16) 48%, rgba(250, 204, 21, 0) 76%);
+      filter: blur(18px);
+      pointer-events: none;
+    }
+
+    /* 層級 30：三顆可點擊星辰 */
+    #selectableStarsLayer {
+      position: absolute;
+      inset: 0;
+      z-index: 30;
+      pointer-events: none;
+    }
+    .stage-star-btn {
+      position: absolute;
+      border: none;
+      background: transparent;
+      padding: 0;
+      cursor: pointer;
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.25s ease;
+    }
+    .stage-star-btn img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      filter: drop-shadow(0 0 14px rgba(253, 224, 71, 0.82)) drop-shadow(0 0 28px rgba(250, 204, 21, 0.42));
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+    .stage-star-btn:hover img,
+    .stage-star-btn.is-selected img {
+      transform: scale(1.14);
+      filter: drop-shadow(0 0 22px rgba(253, 224, 71, 1)) drop-shadow(0 0 42px rgba(253, 224, 71, 0.7));
+    }
+
+    /* 三顆星辰各自位置 */
+    #starSlot1 { left: 10%; top: 47%; width: 25%; height: 25%; }
+    #starSlot2 { left: 38.5%; top: 53%; width: 23%; height: 23%; }
+    #starSlot3 { right: 10%; top: 46%; width: 25%; height: 25%; }
+
+    /* 層級 40：單一置中雙手圖層（絕不鏡像／重複） */
+    #handsLayerSingle {
+      position: absolute;
+      left: 50%;
+      bottom: -2%;
+      width: 96%;
+      z-index: 40;
+      transform: translate(-50%, var(--hands-y)) scale(var(--hands-scale));
+      pointer-events: none;
+      display: flex;
+      justify-content: center;
+      align-items: flex-end;
+    }
+    #handsLayerSingle img {
+      width: 100%;
+      height: auto;
+      object-fit: contain;
+      filter: drop-shadow(0 10px 22px rgba(99, 102, 241, 0.35));
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+
+    /* --- 2.98s 四階段登場動畫 (is-revealing) --- */
+    .creation-stage.is-revealing #selectableStarsLayer .stage-star-btn {
+      pointer-events: none;
+    }
+    .creation-stage.is-revealing #mascotBodyWrap {
+      animation: bodyRevealZoomOut 1.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes bodyRevealZoomOut {
+      0%   { opacity: 0; transform: scale(2.55) translateY(8%); filter: blur(6px); }
+      28%  { opacity: 1; transform: scale(2.4) translateY(7%); filter: blur(0px); }
+      42%  { opacity: 1; transform: scale(2.35) translateY(6%); }
+      100% { opacity: 1; transform: scale(1) translateY(0%); }
+    }
+
+    .creation-stage.is-revealing #handsLayerSingle {
+      opacity: 0;
+      animation: handsSlideUp 0.8s cubic-bezier(0.22, 1, 0.36, 1) 1.35s forwards;
+    }
+    @keyframes handsSlideUp {
+      0%   { opacity: 0; transform: translate(-50%, calc(var(--hands-y) + 56px)) scale(calc(var(--hands-scale) * 0.92)); }
+      100% { opacity: 1; transform: translate(-50%, var(--hands-y)) scale(var(--hands-scale)); }
+    }
+
+    .creation-stage.is-revealing #goldenAuraLayer {
+      opacity: 0;
+      animation: auraBloom 0.9s ease-out 1.85s forwards;
+    }
+    @keyframes auraBloom {
+      0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.4); }
+      100% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    }
+
+    .creation-stage.is-revealing #starSlot1 {
+      opacity: 0;
+      animation: starRevealIn 0.72s cubic-bezier(0.2, 0.9, 0.25, 1) 1.90s forwards;
+    }
+    .creation-stage.is-revealing #starSlot2 {
+      opacity: 0;
+      animation: starRevealIn 0.72s cubic-bezier(0.2, 0.9, 0.25, 1) 2.05s forwards;
+    }
+    .creation-stage.is-revealing #starSlot3 {
+      opacity: 0;
+      animation: starRevealIn 0.72s cubic-bezier(0.2, 0.9, 0.25, 1) 2.20s forwards;
+    }
+    @keyframes starRevealIn {
+      0%   { opacity: 0; transform: translateY(24px) scale(0.45); }
+      65%  { opacity: 1; transform: translateY(-6px) scale(1.06); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* 登場完成後 (reveal-done)：獨立上下飄動 */
+    .creation-stage.reveal-done #mascotBodyWrap {
+      animation: floatBody 5.2s ease-in-out infinite;
+    }
+    .creation-stage.reveal-done #handsLayerSingle {
+      animation: floatHands 4.4s ease-in-out -1.1s infinite;
+    }
+    .creation-stage.reveal-done #goldenAuraLayer {
+      animation: auraPulse 3.4s ease-in-out infinite;
+    }
+    .creation-stage.reveal-done #starSlot1 {
+      animation: floatStar1 3.7s ease-in-out infinite;
+    }
+    .creation-stage.reveal-done #starSlot2 {
+      animation: floatStar2 4.3s ease-in-out -0.8s infinite;
+    }
+    .creation-stage.reveal-done #starSlot3 {
+      animation: floatStar3 3.9s ease-in-out -1.6s infinite;
+    }
+
+    @keyframes floatBody {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-8px); }
+    }
+    @keyframes floatHands {
+      0%, 100% { transform: translate(-50%, var(--hands-y)) scale(var(--hands-scale)); }
+      50% { transform: translate(-50%, calc(var(--hands-y) - 7px)) scale(var(--hands-scale)); }
+    }
+    @keyframes auraPulse {
+      0%, 100% { opacity: 0.78; transform: translate(-50%, -50%) scale(0.96); }
+      50% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
+    }
+    @keyframes floatStar1 {
+      0%, 100% { transform: translateY(0px) rotate(-2deg); }
+      50% { transform: translateY(-14px) rotate(2.5deg); }
+    }
+    @keyframes floatStar2 {
+      0%, 100% { transform: translateY(0px) rotate(1.5deg); }
+      50% { transform: translateY(-18px) rotate(-2deg); }
+    }
+    @keyframes floatStar3 {
+      0%, 100% { transform: translateY(0px) rotate(-1deg); }
+      50% { transform: translateY(-12px) rotate(3deg); }
+    }
+
+    /* === 修改2：全螢幕釋放飛入宇宙 FX 層 === */
+    #launchFxOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.45s ease;
+    }
+    #launchFxOverlay.active {
+      opacity: 1;
+    }
+    #launchFxCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* 後台數據中心 Modal 手機/平板比例 */
+    .admin-modal-card {
+      width: min(96vw, 1080px);
+      height: min(92dvh, 860px);
+    }
+    .admin-tabs-scroll {
+      overflow-x: auto;
+      white-space: nowrap;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .admin-tabs-scroll::-webkit-scrollbar {
+      display: none;
+    }
+    .table-scroll-wrap {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .smooth-scroll-y {
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    /* 投影模式隱藏所有 UI */
+    body.projection-mode #mainHeader,
+    body.projection-mode #stageContainer,
+    body.projection-mode #starTooltipCard {
+      display: none !important;
+    }
+    body.projection-mode #exitProjectionPill {
+      display: flex !important;
+    }
+
+    /* 投影模式手勢互動控制列、狀態提示與骨架預覽 */
+    body.projection-mode #projectionControlsBar {
+      display: flex !important;
+    }
+    body.projection-mode #gestureStatusPill.is-visible {
+      display: flex !important;
+    }
+    body.projection-mode #handPreviewWrap.is-visible {
+      display: block !important;
+    }
+    #projectionControlsBar {
+      bottom: max(1rem, env(safe-area-inset-bottom));
+      left: max(1rem, env(safe-area-inset-left));
+      max-width: calc(100vw - 9.5rem);
+    }
+    #gestureStatusPill {
+      top: max(1rem, env(safe-area-inset-top));
+    }
+    #handPreviewWrap {
+      bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 3.4rem);
+      left: max(1rem, env(safe-area-inset-left));
+      width: clamp(148px, 20vw, 224px);
+      aspect-ratio: 4 / 3;
+    }
+    #handPreviewCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+    }
+    .hand-btn-active {
+      background: rgba(253, 224, 71, 0.22) !important;
+      border-color: rgba(253, 224, 71, 0.65) !important;
+      color: #fef08a !important;
+      box-shadow: 0 0 18px rgba(253, 224, 71, 0.28);
+    }
+  </style>
+</head>
+<body class="relative select-none">
+  <!-- 背景即時星海 Canvas -->
+  <canvas id="seaCanvas" class="fixed inset-0 w-full h-full z-0 block"></canvas>
+
+  <!-- 答題專用全螢幕背景圖覆蓋層 -->
+  <div id="quizBgOverlay"></div>
+
+  <!-- 頂部導覽列 -->
+  <header id="mainHeader" class="relative z-30 w-full flex items-center justify-between px-3 sm:px-6 h-16">
+    <div class="flex items-center gap-2 min-w-0 cursor-pointer" onclick="goHome()">
+      <img src="https://i.meee.com.tw/rl0PrUi.png" referrerpolicy="no-referrer" alt="NovAstral" class="w-8 h-8 sm:w-9 sm:h-9 rounded-full object-contain bg-indigo-950/60 p-0.5 border border-purple-400/40 shrink-0" onerror="this.style.display='none'" />
+      <div class="leading-tight truncate">
+        <div class="text-xs sm:text-sm font-bold tracking-wide text-purple-100 truncate">CosmoWeaver</div>
+        <div class="text-[10px] sm:text-xs text-purple-300/80 truncate">@novastral_cw</div>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+      <button id="muteToggleBtn" class="glass-pill header-action-btn rounded-full text-purple-100 hover:bg-purple-500/20 flex items-center justify-center" title="開關音效">
+        <span id="muteIcon">🔊</span>
+      </button>
+      <button onclick="openSeaOfStars(true)" class="glass-pill header-action-btn rounded-full text-purple-100 hover:bg-purple-500/25 flex items-center gap-1">
+        <span>瀏覽星海</span>
+        <span id="headerStarCount" class="px-1.5 py-0.5 text-[10px] rounded-full bg-amber-300/20 text-amber-200 font-bold">0</span>
+      </button>
+      <button onclick="enterProjectionMode()" class="glass-pill header-action-btn rounded-full text-indigo-100 hover:bg-indigo-500/25 hidden sm:flex items-center gap-1">
+        <span>投影星海模式</span>
+      </button>
+      <button onclick="openAdminModal()" class="glass-pill header-action-btn rounded-full text-pink-100 hover:bg-pink-500/25 flex items-center gap-1">
+        <span>後台數據</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 主舞台容器 -->
+  <main id="stageContainer" class="relative z-20 w-full flex flex-col items-center justify-center">
+
+    <!-- 1. 首頁 Landing -->
+    <section id="stageLanding" class="w-full max-w-4xl flex flex-col items-center text-center py-4 sm:py-6 px-2">
+      <div class="mb-2 sm:mb-4 px-3 py-1 rounded-full glass-pill text-[11px] sm:text-xs text-amber-200 tracking-wider uppercase">
+        ✦ 專輯宣傳互動企劃 • 天體科普挑戰 ✦
+      </div>
+
+      <!-- NovAstral 標準字圖檔 -->
+      <div class="my-1 sm:my-2 flex justify-center w-full">
+        <img
+          src="https://i.meee.com.tw/wFqUdBR.png"
+          referrerpolicy="no-referrer"
+          alt="NovAstral"
+          class="novastral-logo-img"
+          onerror="this.outerHTML='<h1 style=\'font-size: clamp(2.4rem, 10vw, 5.2rem); line-height: 1.08;\' class=\'font-black tracking-wider bg-gradient-to-r from-purple-300 via-indigo-200 to-amber-200 bg-clip-text text-transparent drop-shadow-lg\'>NovAstral</h1>'"
+        />
+      </div>
+
+      <p class="text-xs sm:text-sm text-purple-200/90 max-w-md mb-4 sm:mb-6 leading-relaxed">
+        星塵在宇宙中探索未來，而我們也在人生中探索自己。<br />
+        點擊小星星聽聽宇宙冷知識，完成 5 題科普挑戰後親手釋放你的專屬星辰！
+      </p>
+
+      <!-- 互動小星星吉祥物與對話氣泡 -->
+      <div class="relative flex flex-col items-center mb-5 sm:mb-7">
+        <div id="mascotBubble" class="landing-speech-bubble glass-pill px-4 py-2.5 rounded-2xl text-xs sm:text-sm text-amber-100 mb-3 relative shadow-lg transition-all duration-300">
+          點我一下～我會告訴你一個宇宙小秘密喔 ✨
+          <span class="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3 h-3 rotate-45 bg-[#10132b] border-r border-b border-purple-400/30"></span>
+        </div>
+        <button id="landingMascotBtn" onclick="pokeLandingMascot()" class="landing-mascot-size flex items-center justify-center focus:outline-none cursor-pointer">
+          <img
+            src="https://i.meee.com.tw/rl0PrUi.png"
+            referrerpolicy="no-referrer"
+            alt="小星星吉祥物"
+            class="w-full h-full object-contain float-mascot drop-shadow-[0_10px_28px_rgba(167,139,250,0.55)]"
+            onerror="this.outerHTML='<div class=\'text-7xl float-mascot\'>⭐</div>'"
+          />
+        </button>
+      </div>
+
+      <!-- 主行動按鈕 -->
+      <div class="flex flex-wrap items-center justify-center gap-3">
+        <button onclick="startQuiz()" class="px-8 py-3.5 rounded-full font-bold text-sm sm:text-base text-slate-950 bg-gradient-to-r from-amber-200 via-yellow-300 to-purple-300 shadow-[0_0_28px_rgba(253,224,71,0.45)] hover:scale-105 active:scale-95 transition-transform">
+          開始探索星海之旅 →
+        </button>
+        <button onclick="enterProjectionMode()" class="sm:hidden px-4 py-3 rounded-full text-xs glass-pill text-indigo-100">
+          投影模式
+        </button>
+      </div>
+    </section>
+
+    <!-- 2. 答題階段 Quiz -->
+    <section id="stageQuiz" class="hidden flex-col items-center w-full py-2 sm:py-4">
+      <!-- 修改1：答題上方小星星吉祥物（桌機、平板、手機皆顯示） -->
+      <div id="quizMascotWrap" class="quiz-mascot-wrap w-full">
+        <img
+          id="quizMascotImg"
+          src="https://i.meee.com.tw/rl0PrUi.png"
+          referrerpolicy="no-referrer"
+          alt="小星星陪伴"
+          class="quiz-mascot-img"
+          onerror="this.outerHTML='<div id=\'quizMascotImg\' class=\'text-5xl quiz-mascot-img\'>⭐</div>'"
+        />
+      </div>
+
+      <div class="glass-card rounded-3xl w-full p-4 sm:p-7 relative overflow-hidden">
+        <!-- 進度與倒數圓環 -->
+        <div class="flex items-center justify-between gap-3 mb-4">
+          <div class="min-w-0">
+            <div id="quizBankLabel" class="text-[11px] sm:text-xs font-bold text-amber-300 tracking-wide uppercase truncate">第1題庫：綜合天文知識</div>
+            <div class="flex items-center gap-2 mt-1">
+              <span id="quizProgressText" class="text-xs text-purple-200/80">第 1 / 5 題</span>
+              <div class="flex gap-1" id="quizProgressDots"></div>
+            </div>
+          </div>
+
+          <div class="relative timer-svg-wrap flex items-center justify-center shrink-0">
+            <svg class="w-full h-full -rotate-90" viewBox="0 0 64 64">
+              <circle cx="32" cy="32" r="27" fill="none" stroke="rgba(167,139,250,0.22)" stroke-width="5" />
+              <circle id="timerRingCircle" cx="32" cy="32" r="27" fill="none" stroke="#fde047" stroke-width="5" stroke-linecap="round" stroke-dasharray="169.65" stroke-dashoffset="0" />
+            </svg>
+            <span id="timerNumberText" class="absolute text-sm sm:text-base font-bold text-amber-200">20</span>
+          </div>
+        </div>
+
+        <!-- 題目文字 -->
+        <h2 id="quizQuestionText" class="text-base sm:text-xl font-bold text-white leading-snug mb-4 sm:mb-5">
+          題目載入中...
+        </h2>
+
+        <!-- 選項列表 -->
+        <div id="quizOptionsContainer" class="flex flex-col gap-2.5 sm:gap-3"></div>
+
+        <!-- 作答結果回饋與解析 -->
+        <div id="quizFeedbackBox" class="hidden mt-4 p-3.5 sm:p-4 rounded-2xl border transition-all">
+          <div id="quizFeedbackTitle" class="text-sm sm:text-base font-bold mb-1"></div>
+          <p id="quizExplanationText" class="text-xs sm:text-sm text-purple-100/90 leading-relaxed mb-3"></p>
+          <button id="quizNextBtn" onclick="nextQuestion()" class="w-full sm:w-auto px-6 py-2.5 rounded-full text-sm font-bold text-slate-950 bg-gradient-to-r from-amber-200 to-purple-300 hover:brightness-110 transition">
+            下一題 →
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 成績結算階段 Score Summary -->
+    <section id="stageScoreScreen" class="hidden w-full flex-col items-center justify-center py-4">
+      <div class="glass-card rounded-3xl p-5 sm:p-7 text-center">
+        <img src="https://i.meee.com.tw/rl0PrUi.png" referrerpolicy="no-referrer" alt="小星星" class="w-20 h-20 sm:w-24 sm:h-24 object-contain mx-auto mb-2 float-mascot" onerror="this.style.display='none'" />
+        <div class="text-xs uppercase tracking-widest text-amber-300 font-bold mb-1">探索完成</div>
+        <h2 class="text-2xl sm:text-3xl font-black text-white mb-2">你的天文成績：<span id="finalScoreText" class="text-amber-300">0 / 5</span></h2>
+        <p id="scoreEncourageMsg" class="text-xs sm:text-sm text-purple-200 leading-relaxed mb-4"></p>
+
+        <div id="scoreSummaryList" class="text-left space-y-2 mb-5"></div>
+
+        <button onclick="goToCreationStage()" class="w-full sm:w-auto px-8 py-3 rounded-full font-bold text-sm sm:text-base text-slate-950 bg-gradient-to-r from-amber-200 via-yellow-300 to-purple-300 shadow-[0_0_24px_rgba(253,224,71,0.4)] hover:scale-105 transition">
+          前往挑選專屬星體 ✨
+        </button>
+      </div>
+    </section>
+
+    <!-- 4. 創造專屬星體階段（分層捧星舞台 + 2.98s 四階段登場） -->
+    <section id="stageCreatePlanet" class="hidden w-full max-w-xl flex-col items-center text-center py-2 sm:py-4 relative">
+      <div class="w-full flex items-center justify-between px-2 mb-1">
+        <div class="text-left">
+          <div class="text-[11px] text-amber-300 font-bold tracking-wider">星辰誕生儀式</div>
+          <h2 id="creationHeading" class="text-base sm:text-xl font-bold text-white transition-opacity duration-500">挑選一顆屬於你的星辰</h2>
+        </div>
+        <button onclick="replayCreationReveal()" class="glass-pill px-3 py-1.5 rounded-full text-[11px] text-purple-200 hover:bg-purple-500/25 shrink-0">
+          ↺ 重播登場
+        </button>
+      </div>
+
+      <p id="creationHint" class="text-xs text-purple-200/80 mb-2 px-2 transition-opacity duration-500">
+        你可以出發前往你的旅途了！點擊星塵雙手間的三顆星辰之一，為它命名並釋放進共創星海。
+      </p>
+
+      <!-- 等比例分層互動舞台 -->
+      <div id="creationStage" class="creation-stage">
+        <!-- z-index: 10 星塵本體 -->
+        <div id="mascotBodyWrap">
+          <img id="mascotBodyImg" src="https://i.meee.com.tw/Tw0QNU2.png" referrerpolicy="no-referrer" alt="星塵本體" />
+        </div>
+
+        <!-- z-index: 20 金黃色光暈 -->
+        <div id="goldenAuraLayer"></div>
+
+        <!-- z-index: 30 三顆可選擇星辰 -->
+        <div id="selectableStarsLayer">
+          <button id="starSlot1" class="stage-star-btn" onclick="openCustomizeModal(1)" aria-label="選擇幻彩環星">
+            <img src="https://i.meee.com.tw/A9qAHjr.png" referrerpolicy="no-referrer" alt="幻彩環星" />
+          </button>
+          <button id="starSlot2" class="stage-star-btn" onclick="openCustomizeModal(2)" aria-label="選擇粉霧隕星">
+            <img src="https://i.meee.com.tw/pCF2KWo.png" referrerpolicy="no-referrer" alt="粉霧隕星" />
+          </button>
+          <button id="starSlot3" class="stage-star-btn" onclick="openCustomizeModal(3)" aria-label="選擇晨曦暖星">
+            <img src="https://i.meee.com.tw/qPzXbwx.png" referrerpolicy="no-referrer" alt="晨曦暖星" />
+          </button>
+        </div>
+
+        <!-- z-index: 40 單一置中雙手圖層（絕不重複或鏡像） -->
+        <div id="handsLayerSingle">
+          <img src="https://i.meee.com.tw/7Cktk93.png" referrerpolicy="no-referrer" alt="星塵雙手" />
+        </div>
+      </div>
+
+      <!-- 底部星辰名稱快速提示按鈕 -->
+      <div class="flex flex-wrap items-center justify-center gap-2 mt-3">
+        <button onclick="openCustomizeModal(1)" class="glass-pill px-3 py-1.5 rounded-full text-xs text-purple-100 hover:bg-purple-500/25">🪐 幻彩環星</button>
+        <button onclick="openCustomizeModal(2)" class="glass-pill px-3 py-1.5 rounded-full text-xs text-pink-100 hover:bg-pink-500/25">☄️ 粉霧隕星</button>
+        <button onclick="openCustomizeModal(3)" class="glass-pill px-3 py-1.5 rounded-full text-xs text-amber-100 hover:bg-amber-500/25">⭐ 晨曦暖星</button>
+      </div>
+    </section>
+
+    <!-- 5. 共創星海歡迎面板（修改3：只留「返回首頁」，無「再探索一次」） -->
+    <section id="stageSeaOfStars" class="hidden fixed inset-x-0 bottom-4 sm:bottom-8 z-20 flex-col items-center px-3 pointer-events-none">
+      <div id="seaWelcomePanel" class="glass-card rounded-3xl px-5 py-4 sm:px-7 sm:py-5 max-w-md w-full text-center pointer-events-auto shadow-2xl">
+        <div class="text-[11px] uppercase tracking-widest text-amber-300 font-bold mb-1">NovAstral • Co-Created Cosmos</div>
+        <h2 class="text-lg sm:text-xl font-black text-white mb-1.5">歡迎來到 NovAstral 共創星海</h2>
+        <p class="text-xs sm:text-sm text-purple-200/90 leading-relaxed mb-4">
+          每一顆漂浮的星辰都承載著旅人的探索印記與星語留言。點擊或懸浮宇宙中的星辰，就能看見彼此的故事。
+        </p>
+        <div class="flex items-center justify-center">
+          <button onclick="goHome()" class="px-7 py-2.5 rounded-full text-sm font-bold text-slate-950 bg-gradient-to-r from-amber-200 via-yellow-300 to-purple-300 shadow-[0_0_20px_rgba(253,224,71,0.35)] hover:scale-105 active:scale-95 transition">
+            返回首頁
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 自訂星體 Modal -->
+  <div id="customizeModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="glass-card rounded-3xl w-full max-w-md p-5 sm:p-6 relative max-h-[90dvh] smooth-scroll-y">
+      <button onclick="closeCustomizeModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full glass-pill text-purple-200 flex items-center justify-center hover:bg-white/10">✕</button>
+
+      <div class="flex items-center gap-3 mb-4">
+        <div class="w-16 h-16 rounded-2xl bg-indigo-950/70 border border-purple-400/30 flex items-center justify-center p-2 shrink-0">
+          <img id="customPreviewImg" src="https://i.meee.com.tw/A9qAHjr.png" referrerpolicy="no-referrer" alt="預覽星辰" class="w-full h-full object-contain" />
+        </div>
+        <div>
+          <div id="customStarTypeLabel" class="text-xs text-amber-300 font-bold">幻彩環星</div>
+          <h3 class="text-lg font-bold text-white">賦予你的星辰靈魂</h3>
+        </div>
+      </div>
+
+      <div class="space-y-4">
+        <div>
+          <label for="starNameInput" class="block text-xs text-purple-200 mb-1.5 font-medium">星辰名稱 *</label>
+          <input id="starNameInput" type="text" maxlength="20" placeholder="例如：晨曦微光 Aurora" class="w-full rounded-xl bg-slate-900/80 border border-purple-400/35 px-3.5 py-2.5 text-white placeholder-purple-300/40 focus:outline-none focus:border-amber-300" />
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="text-xs text-purple-200 font-medium">星辰光暈顏色</label>
+            <input id="customColorPicker" type="color" value="#fde047" class="w-8 h-8 rounded-lg bg-transparent border-0 cursor-pointer" onchange="selectColor(this.value)" />
+          </div>
+          <div class="flex flex-wrap gap-2.5" id="colorSwatchRow">
+            <button type="button" onclick="selectColor('#fde047')" class="w-9 h-9 rounded-full border-2 border-white shadow" style="background:#fde047"></button>
+            <button type="button" onclick="selectColor('#a78bfa')" class="w-9 h-9 rounded-full border-2 border-transparent shadow" style="background:#a78bfa"></button>
+            <button type="button" onclick="selectColor('#818cf8')" class="w-9 h-9 rounded-full border-2 border-transparent shadow" style="background:#818cf8"></button>
+            <button type="button" onclick="selectColor('#f472b6')" class="w-9 h-9 rounded-full border-2 border-transparent shadow" style="background:#f472b6"></button>
+            <button type="button" onclick="selectColor('#67e8f9')" class="w-9 h-9 rounded-full border-2 border-transparent shadow" style="background:#67e8f9"></button>
+            <button type="button" onclick="selectColor('#86efac')" class="w-9 h-9 rounded-full border-2 border-transparent shadow" style="background:#86efac"></button>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="starMessageInput" class="text-xs text-purple-200 font-medium">給星海的留言（選填）</label>
+            <span id="msgCharCount" class="text-[11px] text-purple-300/70">0 / 80</span>
+          </div>
+          <textarea id="starMessageInput" rows="2" maxlength="80" placeholder="寫下一句想留給宇宙的話..." oninput="document.getElementById('msgCharCount').textContent = this.value.length + ' / 80'" class="w-full rounded-xl bg-slate-900/80 border border-purple-400/35 px-3.5 py-2 text-white placeholder-purple-300/40 focus:outline-none focus:border-amber-300 resize-none"></textarea>
+        </div>
+
+        <button onclick="confirmReleaseStar()" class="w-full py-3 rounded-full font-bold text-sm text-slate-950 bg-gradient-to-r from-amber-200 via-yellow-300 to-purple-300 shadow-[0_0_24px_rgba(253,224,71,0.45)] hover:brightness-110 active:scale-[0.98] transition">
+          釋放進共創星海 🚀
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 修改2：釋放飛入宇宙 FX 全螢幕 Canvas 覆蓋層 -->
+  <div id="launchFxOverlay">
+    <canvas id="launchFxCanvas"></canvas>
+  </div>
+
+  <!-- 星海懸浮資訊卡片 (Tooltip) -->
+  <div id="starTooltipCard" class="hidden fixed z-40 glass-card rounded-2xl p-3.5 pointer-events-none" style="max-width: min(86vw, 300px);">
+    <div class="flex items-center gap-2 mb-1">
+      <span id="ttColorDot" class="w-2.5 h-2.5 rounded-full shrink-0"></span>
+      <span id="ttName" class="text-sm font-bold text-white truncate"></span>
+      <span id="ttScore" class="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-300/20 text-amber-200 ml-auto shrink-0"></span>
+    </div>
+    <div id="ttType" class="text-[11px] text-purple-300/90 mb-1"></div>
+    <p id="ttMessage" class="text-xs text-amber-100/95 leading-relaxed italic"></p>
+  </div>
+
+  <!-- 投影模式退出膠囊 -->
+  <button id="exitProjectionPill" onclick="exitProjectionMode()" class="hidden fixed z-50 glass-pill px-4 py-2 rounded-full text-xs text-purple-100 items-center gap-1.5 hover:bg-purple-500/30">
+    <span>退出投影 (ESC)</span>
+  </button>
+
+  <!-- 投影模式手勢狀態提示膠囊 -->
+  <div id="gestureStatusPill" class="hidden fixed left-1/2 -translate-x-1/2 z-50 glass-pill px-4 py-2 rounded-full text-xs sm:text-sm text-amber-100 items-center gap-2 shadow-xl pointer-events-none whitespace-nowrap">
+    <span id="gestureStatusDot" class="w-2 h-2 rounded-full bg-purple-300 shrink-0"></span>
+    <span id="gestureStatusText">等待偵測手部…</span>
+    <span id="gestureZoomBadge" class="px-1.5 py-0.5 rounded-full bg-amber-300/20 text-amber-200 text-[10px] font-bold">1.00x</span>
+  </div>
+
+  <!-- 投影模式即時手部骨架預覽小窗（鏡像顯示） -->
+  <div id="handPreviewWrap" class="hidden fixed z-50 glass-card rounded-2xl overflow-hidden border border-purple-400/35 shadow-2xl pointer-events-none">
+    <canvas id="handPreviewCanvas" width="320" height="240"></canvas>
+    <div class="absolute top-1.5 left-2 text-[10px] px-1.5 py-0.5 rounded-full bg-slate-950/70 text-purple-200">
+      手勢預覽
+    </div>
+  </div>
+
+  <!-- 隱藏攝影機影像來源 -->
+  <video id="handVideoInput" class="hidden" playsinline autoplay muted></video>
+
+  <!-- 投影模式手勢互動控制列 -->
+  <div id="projectionControlsBar" class="hidden fixed z-50 flex-wrap items-center gap-1.5 sm:gap-2">
+    <button id="toggleHandBtn" onclick="toggleHandTracking()" class="glass-pill px-3.5 py-2 rounded-full text-xs text-purple-100 flex items-center gap-1.5 hover:bg-purple-500/30 transition">
+      <span id="toggleHandIcon">🖐️</span>
+      <span id="toggleHandLabel">開啟手勢互動</span>
+    </button>
+    <button id="toggleHandPreviewBtn" onclick="toggleHandPreview()" class="hidden glass-pill px-3 py-2 rounded-full text-xs text-indigo-100 items-center gap-1 hover:bg-indigo-500/30 transition">
+      <span>骨架預覽</span>
+    </button>
+    <button id="resetProjectionViewBtn" onclick="resetProjectionView(true)" class="glass-pill px-3 py-2 rounded-full text-xs text-purple-200 flex items-center gap-1 hover:bg-purple-500/25 transition">
+      <span>↺ 重置視角</span>
+    </button>
+  </div>
+
+  <!-- 後台數據中心 Modal -->
+  <div id="adminModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-2 sm:p-4">
+    <div class="glass-card admin-modal-card rounded-3xl flex flex-col overflow-hidden">
+      <!-- 標頭 -->
+      <div class="flex items-center justify-between px-4 sm:px-6 py-3.5 border-b border-purple-400/20 shrink-0">
+        <div>
+          <h3 class="text-base sm:text-lg font-bold text-white">📊 後台數據中心</h3>
+          <p class="text-[11px] text-purple-300/80">NovAstral 畢製展覽即時統計與設定</p>
+        </div>
+        <button onclick="closeAdminModal()" class="w-9 h-9 rounded-full glass-pill text-purple-100 flex items-center justify-center hover:bg-white/10">✕</button>
+      </div>
+
+      <!-- 分頁列 -->
+      <div class="admin-tabs-scroll flex gap-2 px-4 sm:px-6 py-2.5 border-b border-purple-400/15 shrink-0">
+        <button onclick="switchAdminTab('overview')" id="adminTabBtn-overview" class="admin-tab-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-purple-500/35 text-white">總覽數據</button>
+        <button onclick="switchAdminTab('questions')" id="adminTabBtn-questions" class="admin-tab-btn px-3.5 py-1.5 rounded-full text-xs font-bold glass-pill text-purple-200">25題答對率</button>
+        <button onclick="switchAdminTab('stars')" id="adminTabBtn-stars" class="admin-tab-btn px-3.5 py-1.5 rounded-full text-xs font-bold glass-pill text-purple-200">星海名冊</button>
+        <button onclick="switchAdminTab('settings')" id="adminTabBtn-settings" class="admin-tab-btn px-3.5 py-1.5 rounded-full text-xs font-bold glass-pill text-purple-200">展覽控制設定</button>
+      </div>
+
+      <!-- 分頁內容 -->
+      <div class="flex-1 smooth-scroll-y p-4 sm:p-6">
+        <!-- Tab 1: 總覽 -->
+        <div id="adminTab-overview" class="space-y-5">
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div class="glass-pill rounded-2xl p-3.5">
+              <div class="text-[11px] text-purple-300">總參與人次</div>
+              <div id="statParticipants" class="text-2xl font-black text-white mt-1">0</div>
+            </div>
+            <div class="glass-pill rounded-2xl p-3.5">
+              <div class="text-[11px] text-purple-300">星海總星辰數</div>
+              <div id="statTotalStars" class="text-2xl font-black text-amber-300 mt-1">0</div>
+            </div>
+            <div class="glass-pill rounded-2xl p-3.5">
+              <div class="text-[11px] text-purple-300">平均分數 (滿分5)</div>
+              <div id="statAvgScore" class="text-2xl font-black text-indigo-300 mt-1">0.0</div>
+            </div>
+            <div class="glass-pill rounded-2xl p-3.5">
+              <div class="text-[11px] text-purple-300">整體答對率</div>
+              <div id="statOverallAcc" class="text-2xl font-black text-pink-300 mt-1">0%</div>
+            </div>
+          </div>
+
+          <div class="glass-pill rounded-2xl p-4">
+            <h4 class="text-sm font-bold text-white mb-3">各題庫答對率分佈</h4>
+            <div id="bankAccuracyBars" class="space-y-3"></div>
+          </div>
+        </div>
+
+        <!-- Tab 2: 25題答對率 -->
+        <div id="adminTab-questions" class="hidden">
+          <div class="table-scroll-wrap glass-pill rounded-2xl">
+            <table class="w-full text-left text-xs min-w-[600px]">
+              <thead class="border-b border-purple-400/20 text-purple-300">
+                <tr>
+                  <th class="p-3">編號</th>
+                  <th class="p-3">題庫</th>
+                  <th class="p-3">題目內容</th>
+                  <th class="p-3 text-right">作答</th>
+                  <th class="p-3 text-right">答對</th>
+                  <th class="p-3 text-right">答對率</th>
+                </tr>
+              </thead>
+              <tbody id="questionStatsTbody" class="divide-y divide-purple-400/10 text-purple-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Tab 3: 星海名冊 -->
+        <div id="adminTab-stars" class="hidden space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <input id="starSearchInput" type="text" placeholder="搜尋星辰名稱或留言..." oninput="renderAdminStarsTable()" class="rounded-xl bg-slate-900/80 border border-purple-400/30 px-3 py-2 text-xs text-white w-full sm:w-64 focus:outline-none focus:border-amber-300" />
+            <button onclick="exportStarsCSV()" class="px-4 py-2 rounded-xl text-xs font-bold bg-amber-300/20 text-amber-200 border border-amber-300/40 hover:bg-amber-300/30">
+              匯出 CSV (含留言)
+            </button>
+          </div>
+          <div class="table-scroll-wrap glass-pill rounded-2xl">
+            <table class="w-full text-left text-xs min-w-[660px]">
+              <thead class="border-b border-purple-400/20 text-purple-300">
+                <tr>
+                  <th class="p-3">星辰</th>
+                  <th class="p-3">類型</th>
+                  <th class="p-3">分數</th>
+                  <th class="p-3">給星海的留言</th>
+                  <th class="p-3">時間</th>
+                  <th class="p-3 text-right">操作</th>
+                </tr>
+              </thead>
+              <tbody id="starRegistryTbody" class="divide-y divide-purple-400/10 text-purple-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Tab 4: 展覽控制設定 -->
+        <div id="adminTab-settings" class="hidden space-y-4">
+          <div class="glass-pill rounded-2xl p-4 space-y-4">
+            <div>
+              <label class="block text-xs font-bold text-purple-200 mb-2">每題倒數秒數</label>
+              <div class="flex gap-2">
+                <button onclick="setTimerSetting(15)" class="timer-set-btn px-4 py-2 rounded-xl text-xs font-bold glass-pill" data-sec="15">15 秒</button>
+                <button onclick="setTimerSetting(20)" class="timer-set-btn px-4 py-2 rounded-xl text-xs font-bold glass-pill" data-sec="20">20 秒</button>
+                <button onclick="setTimerSetting(30)" class="timer-set-btn px-4 py-2 rounded-xl text-xs font-bold glass-pill" data-sec="30">30 秒</button>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between pt-2 border-t border-purple-400/15">
+              <div>
+                <div class="text-xs font-bold text-white">星海顯示留言氣泡</div>
+                <div class="text-[11px] text-purple-300/80">於投影模式與星海畫布上直接浮現旅人的星語</div>
+              </div>
+              <input id="toggleMessageBubbles" type="checkbox" checked onchange="saveSettings()" class="w-5 h-5 accent-amber-300 cursor-pointer" />
+            </div>
+
+            <div class="pt-2 border-t border-purple-400/15 space-y-3">
+              <div class="text-xs font-bold text-white">單一置中雙手圖層微調</div>
+              <div>
+                <div class="flex justify-between text-[11px] text-purple-200 mb-1">
+                  <span>雙手縮放比例</span>
+                  <span id="handsScaleVal">1.00x</span>
+                </div>
+                <input id="handsScaleSlider" type="range" min="0.7" max="1.3" step="0.02" value="1" oninput="updateHandsSliders()" class="w-full accent-purple-400" />
+              </div>
+              <div>
+                <div class="flex justify-between text-[11px] text-purple-200 mb-1">
+                  <span>雙手垂直位移</span>
+                  <span id="handsYVal">0px</span>
+                </div>
+                <input id="handsYSlider" type="range" min="-40" max="40" step="2" value="0" oninput="updateHandsSliders()" class="w-full accent-purple-400" />
+              </div>
+            </div>
+
+            <div class="pt-2 border-t border-purple-400/15 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div class="text-xs font-bold text-white">同步連線狀態</div>
+                <div id="syncStatusText" class="text-[11px] text-purple-300/80">本地備援模式（localStorage）</div>
+              </div>
+              <button onclick="manualSeedDemoStars()" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-500/25 text-indigo-100 border border-indigo-400/35 hover:bg-indigo-500/35">
+                初始化 3 顆示範星辰
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 輕量提示 Toast -->
+  <div id="toastBox" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-[70] glass-pill px-4 py-2 rounded-full text-xs sm:text-sm text-amber-100 shadow-xl pointer-events-none"></div>
+
+  <script>
+    /* ============================================================
+       0. Firebase Realtime Database 跨裝置即時同步設定
+       ============================================================ */
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyB21Nn-3zW2V9CpHda9hEmvcUonl-8nUvA",
+      authDomain: "novastral-game.firebaseapp.com",
+      databaseURL: "https://novastral-game-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "novastral-game",
+      storageBucket: "novastral-game.firebasestorage.app",
+      messagingSenderId: "576296803036",
+      appId: "1:576296803036:web:1b3afd78de1295bd8f7219",
+      measurementId: "G-2DZ4L4KFQN"
+    };
+
+    const DEMO_SEED_STARS = [
+      { id: 'seed-1', name: '晨曦微光 Aurora', type: 1, color: '#fde047', score: 5, message: 'We are all unique stars ✨', x: 0.22, y: 0.28, vx: 0.00018, vy: -0.00009, size: 42, ts: Date.now() - 86400000 },
+      { id: 'seed-2', name: '星光暖陽 Sol', type: 3, color: '#a78bfa', score: 4, message: '願每個探索者都能找到自己的軌道。', x: 0.76, y: 0.34, vx: -0.00015, vy: 0.00011, size: 40, ts: Date.now() - 43200000 },
+      { id: 'seed-3', name: '柔霧星雲 Lyra', type: 2, color: '#f472b6', score: 5, message: '畢業快樂！繼續閃耀吧～', x: 0.48, y: 0.72, vx: 0.00012, vy: -0.00014, size: 38, ts: Date.now() - 18000000 }
+    ];
+
+    const OWNER_CLIENT_ID = 'client-' + Math.random().toString(36).slice(2, 10) + '-' + Date.now().toString(36);
+    let firebaseDb = null;
+    let isFirebaseReady = false;
+    let isFirebaseConnected = false;
+    let initialCloudLoadDone = false;
+    const knownStarIds = new Set();
+    const localCreatedStarIds = new Set();
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function isFirebaseConfigured() {
+      if (typeof firebase === 'undefined') return false;
+      const { apiKey, databaseURL, projectId } = FIREBASE_CONFIG || {};
+      const invalid = v => !v || typeof v !== 'string' || !v.trim() || v.includes('YOUR_') || v.includes('TODO');
+      return !invalid(apiKey) && !invalid(databaseURL) && !invalid(projectId);
+    }
+
+    function updateSyncStatusUI() {
+      const el = document.getElementById('syncStatusText');
+      if (!el) return;
+      if (isFirebaseReady && isFirebaseConnected) {
+        el.textContent = '🟢 Firebase 雲端即時同步中';
+        el.className = 'text-[11px] text-emerald-300 font-medium';
+      } else if (isFirebaseReady) {
+        el.textContent = '🟡 Firebase 連線中 / 離線緩衝';
+        el.className = 'text-[11px] text-amber-300 font-medium';
+      } else {
+        el.textContent = '本地備援模式（localStorage + BroadcastChannel）';
+        el.className = 'text-[11px] text-purple-300/80';
+      }
+    }
+
+    function isAdminModalOpen() {
+      const modal = document.getElementById('adminModal');
+      return modal && !modal.classList.contains('hidden');
+    }
+
+    function buildLocalStarFromRecord(rec) {
+      const existing = starsData.find(s => s.id === rec.id);
+      if (existing) {
+        // 保留既有本機動畫座標，避免收到同步時瞬移
+        return {
+          ...existing,
+          name: rec.name || existing.name,
+          type: rec.type || existing.type,
+          color: rec.color || existing.color,
+          score: rec.score ?? existing.score,
+          message: rec.message ?? existing.message,
+          ts: rec.createdAt || rec.ts || existing.ts
+        };
+      }
+      return {
+        id: rec.id,
+        name: rec.name || '無名星辰',
+        type: rec.type || 1,
+        color: rec.color || '#fde047',
+        score: rec.score ?? 5,
+        message: rec.message || '',
+        x: typeof rec.x === 'number' ? rec.x : (0.18 + Math.random() * 0.64),
+        y: typeof rec.y === 'number' ? rec.y : (0.18 + Math.random() * 0.56),
+        vx: typeof rec.vx === 'number' ? rec.vx : ((Math.random() - 0.5) * 0.00032),
+        vy: typeof rec.vy === 'number' ? rec.vy : ((Math.random() - 0.5) * 0.00024),
+        size: typeof rec.size === 'number' ? rec.size : (40 + Math.random() * 10),
+        ts: rec.createdAt || rec.ts || Date.now()
+      };
+    }
+
+    function toCleanCloudStar(star) {
+      return {
+        id: star.id,
+        name: star.name,
+        type: star.type,
+        starIndex: star.type,
+        img: STAR_ASSETS[star.type]?.url || STAR_ASSETS[1].url,
+        color: star.color,
+        message: star.message || '',
+        score: star.score ?? 5,
+        createdAt: star.ts || Date.now(),
+        ownerClientId: OWNER_CLIENT_ID
+      };
+    }
+
+    function initFirebaseSync() {
+      if (!isFirebaseConfigured()) {
+        updateSyncStatusUI();
+        return;
+      }
+      try {
+        if (!firebase.apps.length) {
+          firebase.initializeApp(FIREBASE_CONFIG);
+        }
+        firebaseDb = firebase.database();
+        isFirebaseReady = true;
+        updateSyncStatusUI();
+
+        // 監聽連線狀態
+        firebaseDb.ref('.info/connected').on('value', (snap) => {
+          isFirebaseConnected = !!snap.val();
+          updateSyncStatusUI();
+        });
+
+        const starsRef = firebaseDb.ref('stars');
+
+        // 先載入既有雲端星辰，不觸發新星辰登場 Toast
+        starsRef.once('value', (snap) => {
+          const val = snap.val() || {};
+          const prevMap = new Map(starsData.map(s => [s.id, s]));
+          const nextStars = [];
+          Object.keys(val).forEach((key) => {
+            const raw = val[key];
+            if (!raw || !raw.id) return;
+            knownStarIds.add(raw.id);
+            const prev = prevMap.get(raw.id);
+            if (prev) {
+              nextStars.push({ ...prev, name: raw.name || prev.name, type: raw.type || prev.type, color: raw.color || prev.color, score: raw.score ?? prev.score, message: raw.message ?? prev.message, ts: raw.createdAt || raw.ts || prev.ts });
+            } else {
+              nextStars.push(buildLocalStarFromRecord(raw));
+            }
+          });
+          starsData = nextStars;
+          updateHeaderStarCount();
+          if (isAdminModalOpen()) {
+            renderAdminOverview();
+            renderAdminStarsTable();
+            renderAdminQuestionsTable();
+          }
+          initialCloudLoadDone = true;
+
+          // 監聽之後的新增事件
+          starsRef.on('child_added', (childSnap) => {
+            const raw = childSnap.val();
+            if (!raw || !raw.id) return;
+            if (knownStarIds.has(raw.id) || localCreatedStarIds.has(raw.id)) return;
+
+            knownStarIds.add(raw.id);
+            const star = buildLocalStarFromRecord(raw);
+            starsData.push(star);
+            updateHeaderStarCount();
+
+            if (isAdminModalOpen()) {
+              renderAdminOverview();
+              renderAdminStarsTable();
+              renderAdminQuestionsTable();
+            }
+
+            if (initialCloudLoadDone) {
+              highlightStarId = star.id;
+              highlightUntil = Date.now() + 8500;
+              showToast(`✨「${star.name}」已進入共創星海！`);
+            }
+          });
+
+          // 監聽刪除事件
+          starsRef.on('child_removed', (childSnap) => {
+            const removedId = childSnap.key || (childSnap.val() && childSnap.val().id);
+            if (!removedId) return;
+            knownStarIds.delete(removedId);
+            starsData = starsData.filter(s => s.id !== removedId);
+            updateHeaderStarCount();
+            if (isAdminModalOpen()) {
+              renderAdminOverview();
+              renderAdminStarsTable();
+            }
+          });
+        }, (err) => {
+          console.warn('Firebase stars 讀取失敗，退回本地備援：', err);
+          isFirebaseReady = false;
+          updateSyncStatusUI();
+        });
+
+        // 監聽測驗統計即時同步
+        firebaseDb.ref('quizStats').on('value', (snap) => {
+          const v = snap.val();
+          if (!v) return;
+          const qMap = {};
+          if (v.qMap && typeof v.qMap === 'object') {
+            Object.keys(v.qMap).forEach(qId => {
+              const rec = v.qMap[qId] || {};
+              qMap[qId] = {
+                attempts: Number(rec.answered ?? rec.attempts ?? 0),
+                correct: Number(rec.correct ?? 0)
+              };
+            });
+          }
+          quizStats = {
+            participants: Number(v.participants || 0),
+            totalCorrect: Number(v.totalCorrect || 0),
+            totalAnswered: Number(v.totalAnswered || 0),
+            qMap
+          };
+          if (isAdminModalOpen()) {
+            renderAdminOverview();
+            renderAdminQuestionsTable();
+          }
+        }, (err) => {
+          console.warn('Firebase quizStats 讀取失敗：', err);
+        });
+      } catch (err) {
+        console.warn('Firebase 初始化失敗，退回本地備援：', err);
+        isFirebaseReady = false;
+        updateSyncStatusUI();
+      }
+    }
+
+    function manualSeedDemoStars() {
+      if (isFirebaseReady && firebaseDb) {
+        const updates = {};
+        DEMO_SEED_STARS.forEach(s => {
+          updates['stars/' + s.id] = toCleanCloudStar(s);
+        });
+        firebaseDb.ref().update(updates)
+          .then(() => showToast('已初始化 3 顆示範星辰至雲端星海 ✨'))
+          .catch(() => showToast('寫入雲端失敗，請檢查資料庫規則'));
+      } else {
+        DEMO_SEED_STARS.forEach(s => {
+          if (!starsData.some(x => x.id === s.id)) {
+            starsData.push({ ...s });
+            knownStarIds.add(s.id);
+          }
+        });
+        saveStars();
+        renderAdminStarsTable();
+        renderAdminOverview();
+        showToast('已初始化 3 顆示範星辰至本地星海 ✨');
+      }
+    }
+
+    /* ============================================================
+       1. 素材網址與官方完整 25 題題庫
+       ============================================================ */
+    const STAR_ASSETS = {
+      1: { name: '幻彩環星', url: 'https://i.meee.com.tw/A9qAHjr.png' },
+      2: { name: '粉霧隕星', url: 'https://i.meee.com.tw/pCF2KWo.png' },
+      3: { name: '晨曦暖星', url: 'https://i.meee.com.tw/qPzXbwx.png' }
+    };
+
+    const MASCOT_FACTS = [
+      '太陽的光芒要飛 8 分 19 秒才會到達你的眼睛喔 ✨',
+      '金星雖然不是離太陽最近的行星，卻是太陽系最熱的！',
+      '土星的密度比水還低，如果有夠大的浴缸它會浮起來～',
+      '太空幾乎是真空，所以聲音無法像在地球上一樣傳播。',
+      '彗星的尾巴永遠是背向太陽的，因為太陽風把它吹開了！',
+      '每一顆你創造的星辰，都會在這個共創星海裡繼續旅行 🌌'
+    ];
+
+    const QUESTION_BANKS = [
+      {
+        bankId: 1,
+        title: '第1題庫：綜合天文知識',
+        questions: [
+          { id: '1-1', q: '太陽屬於哪一種天體？', opts: ['A. 行星', 'B. 恆星', 'C. 衛星', 'D. 彗星'], ans: 1, exp: '太陽是一顆恆星，透過內部核融合反應產生光和熱。行星不會像恆星一樣透過核融合發光；衛星繞其他天體運行；彗星主要由冰、塵埃和岩石組成。' },
+          { id: '1-2', q: '太陽系最大的行星是哪一顆？', opts: ['A. 地球', 'B. 木星', 'C. 火星', 'D. 土星'], ans: 1, exp: '木星是太陽系中體積和質量最大的行星，主要由氫和氦組成。地球是第五大行星，火星比地球小，土星則比木星小。' },
+          { id: '1-3', q: '月球繞著哪個天體運行？', opts: ['A. 太陽', 'B. 地球', 'C. 木星', 'D. 火星'], ans: 1, exp: '月球是地球唯一的天然衛星，平均距離約為38萬公里。' },
+          { id: '1-4', q: '極光主要是由什麼造成的？', opts: ['A. 太陽粒子與地球大氣作用', 'B. 月亮反射陽光', 'C. 星星爆炸', 'D. 雲層摩擦'], ans: 0, exp: '太陽釋放帶電粒子，受到地球磁場影響，部分進入高層大氣，與氣體碰撞後產生發光現象。' },
+          { id: '1-5', q: '黑洞為什麼無法讓光逃脫？', opts: ['A. 因為它沒有光源', 'B. 因為引力極強', 'C. 因為它距離太遠', 'D. 因為它溫度太低'], ans: 1, exp: '黑洞的引力極強，在事件視界內連光都無法逃離。事件視界是不可逃脫的邊界。' }
+        ]
+      },
+      {
+        bankId: 2,
+        title: '第2題庫：太陽系探索',
+        questions: [
+          { id: '2-1', q: '我們看到的流星是什麼？', opts: ['A. 星星掉下來', 'B. 太空碎屑進入大氣層發光', 'C. 小行星爆炸', 'D. 月亮碎片'], ans: 1, exp: '小型岩石或塵埃高速進入地球大氣層，與氣體作用而發光。若未完全燒蝕而落到地面，就稱為隕石。' },
+          { id: '2-2', q: '哪顆行星距離太陽最近？', opts: ['A. 金星', 'B. 地球', 'C. 水星', 'D. 火星'], ans: 2, exp: '水星是距離太陽最近、體積最小的行星。' },
+          { id: '2-3', q: '地球自轉一圈大約需要多久？', opts: ['A. 12 小時', 'B. 24 小時', 'C. 30 天', 'D. 365 天'], ans: 1, exp: '地球自轉造成晝夜交替。平均太陽日為24小時；相對遙遠恆星的自轉週期約23小時56分鐘。' },
+          { id: '2-4', q: '彗星的尾巴通常指向哪個方向？', opts: ['A. 前進方向', 'B. 背向太陽', 'C. 面向地球', 'D. 永遠朝向北方'], ans: 1, exp: '彗星接近太陽時，冰昇華並釋放氣體與塵埃。彗尾受到太陽風與輻射壓影響，大致背向太陽，而非前進方向。' },
+          { id: '2-5', q: '中子星是什麼？', opts: ['A. 一種行星', 'B. 一種恆星殘骸', 'C. 一種衛星', 'D. 一種彗星'], ans: 1, exp: '中子星是大質量恆星演化末期核心塌縮形成的極度緻密天體，即使一小塊也具有極大質量。' }
+        ]
+      },
+      {
+        bankId: 3,
+        title: '第3題庫：地球與月球',
+        questions: [
+          { id: '3-1', q: '月亮本身會發光嗎？', opts: ['A. 會', 'B. 不會，是反射太陽光', 'C. 只在晚上會', 'D. 只在滿月時會'], ans: 1, exp: '我們看到的可見月光主要是太陽光照射月球表面後反射回來的光。' },
+          { id: '3-2', q: '哪顆行星以美麗的光環聞名？', opts: ['A. 土星', 'B. 火星', 'C. 水星', 'D. 地球'], ans: 0, exp: '土星光環主要由冰塊、岩石和塵埃組成。木星、天王星和海王星也有光環，但不如土星明顯。' },
+          { id: '3-3', q: '地球的天然衛星是哪個天體？', opts: ['A. 太陽', 'B. 月球', 'C. 火星', 'D. 金星'], ans: 1, exp: '月球是地球唯一的天然衛星，除了繞地球公轉，也隨地球一起繞太陽運行。' },
+          { id: '3-4', q: '黑洞通常可能由什麼形成？', opts: ['A. 恆星核心塌縮', 'B. 行星爆炸', 'C. 隕石碰撞', 'D. 月球分裂'], ans: 0, exp: '某些大質量恆星耗盡核心核融合燃料後，核心可能因無法抵抗自身重力而塌縮形成黑洞。並非所有恆星都會成為黑洞，結果取決於質量等條件。' },
+          { id: '3-5', q: '冥王星目前被歸類為哪一種天體？', opts: ['A. 恆星', 'B. 一般行星', 'C. 矮行星', 'D. 衛星'], ans: 2, exp: '冥王星曾是第九大行星。2006年國際天文學聯合會重新定義行星後，因其未清除軌道附近其他天體而歸類為矮行星。' }
+        ]
+      },
+      {
+        bankId: 4,
+        title: '第4題庫：宇宙中的極端天體',
+        questions: [
+          { id: '4-1', q: '太空中可以傳播聲音嗎？', opts: ['A. 可以', 'B. 不可以', 'C. 只有爆炸聲可以', 'D. 只有無線電可以'], ans: 1, exp: '聲音需要空氣、水或固體等介質。太空大部分接近真空，因此聲音無法像在地球上一樣傳播；有足夠介質的區域則可以傳播聲波。' },
+          { id: '4-2', q: '哪顆行星是太陽系中最熱的？', opts: ['A. 水星', 'B. 金星', 'C. 木星', 'D. 火星'], ans: 1, exp: '金星表面約465°C。雖然水星離太陽最近，金星濃厚的二氧化碳大氣造成強烈溫室效應，因此更熱。' },
+          { id: '4-3', q: '月球表面的坑洞主要是怎麼形成的？', opts: ['A. 火山噴發', 'B. 隕石撞擊', 'C. 海水侵蝕', 'D. 強風吹蝕'], ans: 1, exp: '月球大量環形坑洞主要由小行星等天體撞擊形成。由於缺乏地球般的風化與侵蝕，撞擊坑可以保存很久。' },
+          { id: '4-4', q: '洛希極限與哪種現象有關？', opts: ['A. 天體因潮汐力而被撕裂', 'B. 行星突然停止自轉', 'C. 恆星開始發光', 'D. 彗星形成尾巴'], ans: 0, exp: '洛希極限（Roche Limit）是天體接近大型天體時，可能因潮汐力遭撕裂的距離界線。近側與遠側的引力差異可能大到破壞天體結構。' },
+          { id: '4-5', q: '為什麼我們能發現看不見的黑洞？', opts: ['A. 它會發出彩色光芒', 'B. 可以觀察它對周圍物質的影響', 'C. 它會定期爆炸', 'D. 它會反射星光'], ans: 1, exp: '可觀察附近恆星的運動軌跡、高溫吸積盤，或偵測黑洞合併產生的重力波，藉此推測黑洞存在。' }
+        ]
+      },
+      {
+        bankId: 5,
+        title: '第5題庫：太空奇妙現象',
+        questions: [
+          { id: '5-1', q: '太陽系中哪顆行星沒有天然衛星？', opts: ['A. 地球', 'B. 火星', 'C. 金星', 'D. 木星'], ans: 2, exp: '金星和水星都沒有天然衛星。本題選項只有金星符合；地球有月球，火星有火衛一和火衛二，木星也有許多衛星。' },
+          { id: '5-2', q: '地球上的潮汐主要受到哪個天體的引力影響？', opts: ['A. 月球', 'B. 火星', 'C. 木星', 'D. 水星'], ans: 0, exp: '潮汐主要受到月球引力影響，太陽也有影響。太陽、地球、月球排列成一直線時，潮差通常較大。' },
+          { id: '5-3', q: '流星雨通常是地球經過什麼地方造成的？', opts: ['A. 黑洞附近', 'B. 彗星留下的碎屑帶', 'C. 太陽表面', 'D. 月球背面'], ans: 1, exp: '彗星接近太陽時釋放氣體與塵埃，在軌道留下碎屑。地球經過碎屑帶時，碎屑進入大氣層發光，形成流星雨。' },
+          { id: '5-4', q: '月亮的盈虧變化是因為什麼？', opts: ['A. 月亮本身大小改變', 'B. 地球影子遮住月亮', 'C. 我們看到月球受光面的比例改變', 'D. 太陽忽明忽暗'], ans: 2, exp: '月球繞地球運行，日、地、月相對位置改變，使我們看到的受光面比例不同，形成新月、上弦月、滿月、下弦月等。地球影子遮住月球是月食，不是一般月相變化。' },
+          { id: '5-5', q: '太陽光到達地球大約需要多久？', opts: ['A. 8 秒', 'B. 8 分鐘', 'C. 1 小時', 'D. 24 小時'], ans: 1, exp: '日地平均距離約1.5億公里，光速約每秒30萬公里，因此約需499秒，即8分19秒。我們看到的是約8分鐘前的太陽。' }
+        ]
+      }
+    ];
+
+    /* ============================================================
+       2. 狀態與本地持久化（支援 BroadcastChannel 多視窗即時同步）
+       ============================================================ */
+    const STORAGE_KEYS = {
+      stars: 'novastral_stars_v3',
+      stats: 'novastral_stats_v3',
+      settings: 'novastral_settings_v3'
+    };
+
+    const bc = ('BroadcastChannel' in window) ? new BroadcastChannel('novastral_sync') : null;
+
+    let appSettings = {
+      timerSec: 20,
+      showMessageBubbles: true,
+      handsScale: 1,
+      handsY: 0
+    };
+
+    let starsData = [];
+    let quizStats = { participants: 0, totalCorrect: 0, totalAnswered: 0, qMap: {} };
+
+    let soundMuted = false;
+    let audioCtx = null;
+
+    // 測驗狀態
+    let currentQuizList = [];
+    let currentQIdx = 0;
+    let currentScore = 0;
+    let currentAnswersLog = [];
+    let timerInterval = null;
+    let timeLeft = 20;
+    let isAnswered = false;
+
+    // 創造星體狀態
+    let selectedStarType = 1;
+    let selectedColor = '#fde047';
+    let revealTimer = null;
+    let highlightStarId = null;
+    let highlightUntil = 0;
+
+    // 預載星辰貼圖
+    const loadedStarSprites = {};
+    Object.keys(STAR_ASSETS).forEach(k => {
+      const img = new Image();
+      img.referrerPolicy = 'no-referrer';
+      img.src = STAR_ASSETS[k].url;
+      loadedStarSprites[k] = img;
+    });
+
+    // 預載星海背景圖（壓暗融合深藍深空並隨縮放微微連動）
+    const seaBgImg = new Image();
+    seaBgImg.referrerPolicy = 'no-referrer';
+    seaBgImg.src = 'https://i.meee.com.tw/xHuG8uj.jpg';
+
+    function loadState() {
+      try {
+        const s = JSON.parse(localStorage.getItem(STORAGE_KEYS.settings));
+        if (s) appSettings = { ...appSettings, ...s };
+      } catch (e) {}
+
+      try {
+        const st = JSON.parse(localStorage.getItem(STORAGE_KEYS.stats));
+        if (st) quizStats = st;
+      } catch (e) {}
+
+      try {
+        const list = JSON.parse(localStorage.getItem(STORAGE_KEYS.stars));
+        if (Array.isArray(list) && list.length > 0) {
+          starsData = list;
+        } else if (!isFirebaseConfigured()) {
+          // 僅在尚未設定雲端且本地無資料時使用示範星辰
+          starsData = DEMO_SEED_STARS.map(s => ({ ...s }));
+          localStorage.setItem(STORAGE_KEYS.stars, JSON.stringify(starsData));
+        }
+        starsData.forEach(s => knownStarIds.add(s.id));
+      } catch (e) {}
+
+      applyHandsTransform();
+      updateHeaderStarCount();
+    }
+
+    function saveStars() {
+      localStorage.setItem(STORAGE_KEYS.stars, JSON.stringify(starsData));
+      updateHeaderStarCount();
+      if (bc) bc.postMessage({ type: 'stars_updated' });
+    }
+
+    function saveStats() {
+      localStorage.setItem(STORAGE_KEYS.stats, JSON.stringify(quizStats));
+      if (bc) bc.postMessage({ type: 'stats_updated' });
+    }
+
+    function saveSettings() {
+      const bubbleToggle = document.getElementById('toggleMessageBubbles');
+      if (bubbleToggle) appSettings.showMessageBubbles = bubbleToggle.checked;
+      localStorage.setItem(STORAGE_KEYS.settings, JSON.stringify(appSettings));
+      if (bc) bc.postMessage({ type: 'settings_updated' });
+    }
+
+    function updateHeaderStarCount() {
+      const el = document.getElementById('headerStarCount');
+      if (el) el.textContent = starsData.length;
+    }
+
+    if (bc) {
+      bc.onmessage = (ev) => {
+        if (ev.data?.type === 'stars_updated' && !isFirebaseReady) {
+          try { starsData = JSON.parse(localStorage.getItem(STORAGE_KEYS.stars)) || starsData; } catch (e) {}
+          updateHeaderStarCount();
+        }
+        if (ev.data?.type === 'stats_updated' && !isFirebaseReady) {
+          try { quizStats = JSON.parse(localStorage.getItem(STORAGE_KEYS.stats)) || quizStats; } catch (e) {}
+          if (isAdminModalOpen()) {
+            renderAdminOverview();
+            renderAdminQuestionsTable();
+          }
+        }
+        if (ev.data?.type === 'settings_updated') {
+          try { appSettings = { ...appSettings, ...(JSON.parse(localStorage.getItem(STORAGE_KEYS.settings)) || {}) }; } catch (e) {}
+          applyHandsTransform();
+        }
+      };
+    }
+
+    /* ============================================================
+       3. Web Audio API 宇宙合成音效
+       ============================================================ */
+    function ensureAudio() {
+      if (soundMuted) return null;
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    }
+
+    function playTone(freq, dur = 0.18, type = 'sine', vol = 0.08, delay = 0) {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const now = ctx.currentTime + delay;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(vol, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + dur + 0.02);
+    }
+
+    function playMascotChime() {
+      playTone(659.25, 0.22, 'sine', 0.07, 0);
+      playTone(987.77, 0.28, 'sine', 0.05, 0.08);
+    }
+
+    function playCorrectSound() {
+      playTone(523.25, 0.22, 'triangle', 0.08, 0);
+      playTone(659.25, 0.24, 'triangle', 0.08, 0.08);
+      playTone(783.99, 0.3, 'triangle', 0.09, 0.16);
+      playTone(1046.5, 0.42, 'sine', 0.07, 0.24);
+    }
+
+    function playWrongSound() {
+      playTone(260, 0.22, 'sawtooth', 0.035, 0);
+      playTone(215, 0.32, 'sawtooth', 0.03, 0.12);
+    }
+
+    function playLaunchWhooshSound() {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const notes = [392, 493.88, 587.33, 783.99, 987.77, 1174.66];
+      notes.forEach((f, i) => playTone(f, 0.55, 'sine', 0.055, i * 0.13));
+
+      // 輕柔上升氣流掃頻
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(110, now);
+      osc.frequency.exponentialRampToValueAtTime(620, now + 1.8);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.exponentialRampToValueAtTime(0.04, now + 0.4);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 2.2);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 2.25);
+    }
+
+    document.getElementById('muteToggleBtn').addEventListener('click', () => {
+      soundMuted = !soundMuted;
+      document.getElementById('muteIcon').textContent = soundMuted ? '🔇' : '🔊';
+      showToast(soundMuted ? '已靜音' : '已開啟宇宙音效');
+    });
+
+    /* ============================================================
+       4. UI 切換與小星星互動
+       ============================================================ */
+    function showStage(id) {
+      ['stageLanding', 'stageQuiz', 'stageScoreScreen', 'stageCreatePlanet', 'stageSeaOfStars'].forEach(s => {
+        const el = document.getElementById(s);
+        if (!el) return;
+        if (s === id) {
+          el.classList.remove('hidden');
+          el.classList.add('flex');
+        } else {
+          el.classList.add('hidden');
+          el.classList.remove('flex');
+        }
+      });
+
+      const quizBg = document.getElementById('quizBgOverlay');
+      if (id === 'stageQuiz') quizBg.classList.add('active');
+      else quizBg.classList.remove('active');
+    }
+
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      box.textContent = msg;
+      box.classList.remove('hidden');
+      clearTimeout(box._t);
+      box._t = setTimeout(() => box.classList.add('hidden'), 2600);
+    }
+
+    let factIdx = 0;
+    function pokeLandingMascot() {
+      playMascotChime();
+      const bubble = document.getElementById('mascotBubble');
+      bubble.style.transform = 'scale(0.95)';
+      setTimeout(() => {
+        bubble.firstChild.textContent = MASCOT_FACTS[factIdx % MASCOT_FACTS.length] + ' ';
+        factIdx++;
+        bubble.style.transform = 'scale(1)';
+      }, 90);
+    }
+
+    function goHome() {
+      clearInterval(timerInterval);
+      showStage('stageLanding');
+    }
+
+    function openSeaOfStars(showPanel = true) {
+      clearInterval(timerInterval);
+      showStage('stageSeaOfStars');
+      const panel = document.getElementById('seaWelcomePanel');
+      panel.style.display = showPanel ? 'block' : 'none';
+    }
+
+    /* ============================================================
+       5. 測驗邏輯（官方 25 題，依題庫 1→5 各隨機抽 1 題）
+       ============================================================ */
+    function startQuiz() {
+      ensureAudio();
+      currentQuizList = QUESTION_BANKS.map(bank => {
+        const picked = bank.questions[Math.floor(Math.random() * bank.questions.length)];
+        return { bankId: bank.bankId, bankTitle: bank.title, ...picked };
+      });
+      currentQIdx = 0;
+      currentScore = 0;
+      currentAnswersLog = [];
+      showStage('stageQuiz');
+      renderQuestion();
+    }
+
+    function resetQuizMascotAnim() {
+      const mascot = document.getElementById('quizMascotImg');
+      if (!mascot) return;
+      mascot.classList.remove('mascot-jump', 'mascot-sway-wrong');
+    }
+
+    function triggerQuizMascotReaction(isCorrect) {
+      const mascot = document.getElementById('quizMascotImg');
+      const wrap = document.getElementById('quizMascotWrap');
+      if (!mascot) return;
+      mascot.classList.remove('mascot-jump', 'mascot-sway-wrong');
+      void mascot.offsetWidth; // 強制 reflow 確保連續作答也能重新播放動畫
+
+      if (isCorrect) {
+        mascot.classList.add('mascot-jump');
+        if (wrap) {
+          ['-26px', '0px', '28px'].forEach((sx, i) => {
+            const sp = document.createElement('span');
+            sp.className = 'quiz-sparkle';
+            sp.textContent = i === 1 ? '⭐' : '✨';
+            sp.style.setProperty('--sx', sx);
+            sp.style.top = '18px';
+            wrap.appendChild(sp);
+            setTimeout(() => sp.remove(), 900);
+          });
+        }
+      } else {
+        mascot.classList.add('mascot-sway-wrong');
+      }
+    }
+
+    function renderQuestion() {
+      clearInterval(timerInterval);
+      resetQuizMascotAnim();
+      isAnswered = false;
+      const item = currentQuizList[currentQIdx];
+
+      document.getElementById('quizBankLabel').textContent = item.bankTitle;
+      document.getElementById('quizProgressText').textContent = `第 ${currentQIdx + 1} / 5 題`;
+      document.getElementById('quizQuestionText').textContent = `${item.id}｜${item.q}`;
+
+      // 進度點
+      const dots = document.getElementById('quizProgressDots');
+      dots.innerHTML = currentQuizList.map((_, i) => {
+        const cls = i < currentQIdx ? 'bg-amber-300' : i === currentQIdx ? 'bg-purple-300 scale-125' : 'bg-purple-400/25';
+        return `<span class="w-2 h-2 rounded-full transition ${cls}"></span>`;
+      }).join('');
+
+      // 選項
+      const optWrap = document.getElementById('quizOptionsContainer');
+      optWrap.innerHTML = '';
+      item.opts.forEach((txt, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'quiz-opt-btn w-full text-left px-4 py-3 rounded-2xl border border-purple-400/30 bg-indigo-950/55 hover:bg-purple-500/25 text-sm sm:text-base text-purple-50 font-medium';
+        btn.textContent = txt;
+        btn.onclick = () => selectAnswer(idx);
+        optWrap.appendChild(btn);
+      });
+
+      document.getElementById('quizFeedbackBox').classList.add('hidden');
+      document.getElementById('quizNextBtn').textContent = currentQIdx === 4 ? '查看探索成績 →' : '下一題 →';
+
+      // 啟動倒數
+      timeLeft = appSettings.timerSec;
+      updateTimerUI();
+      timerInterval = setInterval(() => {
+        timeLeft--;
+        updateTimerUI();
+        if (timeLeft <= 0) {
+          clearInterval(timerInterval);
+          if (!isAnswered) selectAnswer(-1);
+        }
+      }, 1000);
+    }
+
+    function updateTimerUI() {
+      const num = document.getElementById('timerNumberText');
+      const ring = document.getElementById('timerRingCircle');
+      const total = appSettings.timerSec;
+      const circumference = 169.65;
+      num.textContent = Math.max(0, timeLeft);
+      const ratio = Math.max(0, timeLeft / total);
+      ring.style.strokeDashoffset = circumference * (1 - ratio);
+      ring.style.stroke = timeLeft <= 5 ? '#f472b6' : '#fde047';
+    }
+
+    function selectAnswer(idx) {
+      if (isAnswered) return;
+      isAnswered = true;
+      clearInterval(timerInterval);
+
+      const item = currentQuizList[currentQIdx];
+      const correctIdx = item.ans;
+      const correctText = item.opts[correctIdx];
+      const isTimeout = idx === -1;
+      const isCorrect = !isTimeout && idx === correctIdx;
+
+      if (isCorrect) {
+        currentScore++;
+        playCorrectSound();
+      } else {
+        playWrongSound();
+      }
+      triggerQuizMascotReaction(isCorrect);
+
+      // 記錄統計（雲端原子遞增 + 本地備援）
+      quizStats.totalAnswered++;
+      if (isCorrect) quizStats.totalCorrect++;
+      if (!quizStats.qMap[item.id]) quizStats.qMap[item.id] = { attempts: 0, correct: 0 };
+      quizStats.qMap[item.id].attempts++;
+      if (isCorrect) quizStats.qMap[item.id].correct++;
+      saveStats();
+
+      if (isFirebaseReady && firebaseDb) {
+        const inc = firebase.database.ServerValue.increment(1);
+        const updates = {
+          totalAnswered: inc,
+          [`qMap/${item.id}/answered`]: inc
+        };
+        if (isCorrect) {
+          updates.totalCorrect = inc;
+          updates[`qMap/${item.id}/correct`] = inc;
+        }
+        firebaseDb.ref('quizStats').update(updates).catch(err => console.warn('Firebase 統計遞增失敗：', err));
+      }
+
+      currentAnswersLog.push({ id: item.id, q: item.q, bankTitle: item.bankTitle, isCorrect, isTimeout });
+
+      // 標示按鈕
+      const btns = document.querySelectorAll('#quizOptionsContainer button');
+      btns.forEach((b, i) => {
+        b.disabled = true;
+        if (i === correctIdx) {
+          b.className = 'quiz-opt-btn w-full text-left px-4 py-3 rounded-2xl border border-amber-300 bg-amber-300/20 text-sm sm:text-base text-amber-100 font-bold';
+        } else if (i === idx && !isCorrect) {
+          b.className = 'quiz-opt-btn w-full text-left px-4 py-3 rounded-2xl border border-pink-400 bg-pink-500/25 text-sm sm:text-base text-pink-100 font-medium';
+        } else {
+          b.classList.add('opacity-45');
+        }
+      });
+
+      const fbBox = document.getElementById('quizFeedbackBox');
+      const fbTitle = document.getElementById('quizFeedbackTitle');
+      const fbExp = document.getElementById('quizExplanationText');
+
+      fbBox.classList.remove('hidden', 'border-amber-300/50', 'bg-amber-300/10', 'border-pink-400/50', 'bg-pink-500/10');
+      if (isTimeout) {
+        fbBox.classList.add('border-pink-400/50', 'bg-pink-500/10');
+        fbTitle.className = 'text-sm sm:text-base font-bold mb-1 text-pink-200';
+        fbTitle.textContent = `時間到！正確答案為 ${correctText}`;
+      } else if (isCorrect) {
+        fbBox.classList.add('border-amber-300/50', 'bg-amber-300/10');
+        fbTitle.className = 'text-sm sm:text-base font-bold mb-1 text-amber-200';
+        fbTitle.textContent = '⭐答對⭐';
+      } else {
+        fbBox.classList.add('border-pink-400/50', 'bg-pink-500/10');
+        fbTitle.className = 'text-sm sm:text-base font-bold mb-1 text-pink-200';
+        fbTitle.textContent = `答錯，正確答案為 ${correctText}`;
+      }
+      fbExp.textContent = item.exp;
+    }
+
+    function nextQuestion() {
+      if (currentQIdx < 4) {
+        currentQIdx++;
+        renderQuestion();
+      } else {
+        quizStats.participants++;
+        saveStats();
+        if (isFirebaseReady && firebaseDb) {
+          firebaseDb.ref('quizStats').update({
+            participants: firebase.database.ServerValue.increment(1)
+          }).catch(err => console.warn('Firebase participants 遞增失敗：', err));
+        }
+        showScoreScreen();
+      }
+    }
+
+    function showScoreScreen() {
+      showStage('stageScoreScreen');
+      document.getElementById('finalScoreText').textContent = `${currentScore} / 5`;
+
+      const rightThemes = currentAnswersLog.filter(l => l.isCorrect).map(l => l.bankTitle.split('：')[1]);
+      const msg = rightThemes.length > 0
+        ? `太棒了！你已經理解了「${rightThemes.join('、')}」等宇宙奧秘，你可以出發前往你的旅途了 ✨`
+        : '沒關係，宇宙本來就充滿未知！帶著剛剛學到的知識，你可以出發前往你的旅途了 ✨';
+      document.getElementById('scoreEncourageMsg').textContent = msg;
+
+      document.getElementById('scoreSummaryList').innerHTML = currentAnswersLog.map(l => `
+        <div class="flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-900/50 border border-purple-400/15 text-xs">
+          <span class="shrink-0 mt-0.5">${l.isCorrect ? '⭐' : (l.isTimeout ? '⏰' : '💫')}</span>
+          <div class="min-w-0">
+            <div class="text-purple-100 font-medium truncate">${l.id}｜${l.q}</div>
+            <div class="text-[11px] ${l.isCorrect ? 'text-amber-300' : 'text-pink-300'}">${l.isCorrect ? '答對' : (l.isTimeout ? '時間到' : '答錯')}</div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    /* ============================================================
+       6. 創造專屬星體舞台（2.98 秒四階段登場動畫）
+       ============================================================ */
+    function goToCreationStage() {
+      showStage('stageCreatePlanet');
+      const stage = document.getElementById('creationStage');
+      stage.classList.remove('camera-pan-down');
+      replayCreationReveal();
+    }
+
+    function replayCreationReveal() {
+      clearTimeout(revealTimer);
+      const stage = document.getElementById('creationStage');
+      stage.classList.remove('is-revealing', 'reveal-done', 'camera-pan-down');
+      void stage.offsetWidth;
+      stage.classList.add('is-revealing');
+      revealTimer = setTimeout(() => {
+        stage.classList.remove('is-revealing');
+        stage.classList.add('reveal-done');
+      }, 2980);
+    }
+
+    function applyHandsTransform() {
+      document.documentElement.style.setProperty('--hands-scale', appSettings.handsScale);
+      document.documentElement.style.setProperty('--hands-y', appSettings.handsY + 'px');
+    }
+
+    function openCustomizeModal(type) {
+      selectedStarType = type;
+      const asset = STAR_ASSETS[type];
+      document.getElementById('customPreviewImg').src = asset.url;
+      document.getElementById('customStarTypeLabel').textContent = asset.name;
+      document.getElementById('customizeModal').classList.remove('hidden');
+      selectColor(selectedColor);
+    }
+
+    function closeCustomizeModal() {
+      document.getElementById('customizeModal').classList.add('hidden');
+    }
+
+    function selectColor(hex) {
+      selectedColor = hex;
+      document.getElementById('customColorPicker').value = hex;
+      document.querySelectorAll('#colorSwatchRow button').forEach(b => {
+        const match = b.style.backgroundColor.toLowerCase() === hexToRgb(hex).toLowerCase() || b.getAttribute('onclick')?.includes(hex);
+        b.style.borderColor = match ? '#ffffff' : 'transparent';
+        b.style.transform = match ? 'scale(1.12)' : 'scale(1)';
+      });
+      document.getElementById('customPreviewImg').style.filter = `drop-shadow(0 0 14px ${hex})`;
+    }
+
+    function hexToRgb(hex) {
+      const r = parseInt(hex.slice(1, 3), 16);
+      const g = parseInt(hex.slice(3, 5), 16);
+      const b = parseInt(hex.slice(5, 7), 16);
+      return `rgb(${r}, ${g}, ${b})`;
+    }
+
+    function confirmReleaseStar() {
+      const nameInput = document.getElementById('starNameInput');
+      const rawName = nameInput.value.trim();
+      if (!rawName) {
+        showToast('請先為你的星辰取一個名字 ✨');
+        nameInput.focus();
+        return;
+      }
+      const message = document.getElementById('starMessageInput').value.trim().slice(0, 80);
+
+      // 建立新星體資料
+      const newStar = {
+        id: 'star-' + Date.now(),
+        name: rawName,
+        type: selectedStarType,
+        color: selectedColor,
+        score: currentScore,
+        message,
+        x: 0.25 + Math.random() * 0.5,
+        y: 0.22 + Math.random() * 0.42,
+        vx: (Math.random() - 0.5) * 0.00032,
+        vy: (Math.random() - 0.5) * 0.00024,
+        size: 42 + Math.random() * 8,
+        ts: Date.now()
+      };
+
+      // 取得所選星辰在螢幕上的起點
+      const slotEl = document.getElementById(`starSlot${selectedStarType}`);
+      const rect = slotEl ? slotEl.getBoundingClientRect() : { left: window.innerWidth / 2 - 40, top: window.innerHeight / 2 - 40, width: 80, height: 80 };
+      const startX = rect.left + rect.width / 2;
+      const startY = rect.top + rect.height / 2;
+
+      localCreatedStarIds.add(newStar.id);
+      knownStarIds.add(newStar.id);
+      starsData.push(newStar);
+      saveStars();
+
+      if (isFirebaseReady && firebaseDb) {
+        firebaseDb.ref('stars/' + newStar.id).set(toCleanCloudStar(newStar))
+          .catch(err => console.warn('Firebase 寫入星辰失敗：', err));
+      }
+
+      highlightStarId = newStar.id;
+      highlightUntil = Date.now() + 8500;
+
+      // 重置表單並關閉 Modal
+      nameInput.value = '';
+      document.getElementById('starMessageInput').value = '';
+      document.getElementById('msgCharCount').textContent = '0 / 80';
+      closeCustomizeModal();
+
+      // 播放釋放飛入宇宙＋鏡頭跟隨動畫
+      runLaunchCameraFollowFX(newStar, startX, startY);
+    }
+
+    /* ============================================================
+       7. 修改2：釋放飛入宇宙＋鏡頭跟隨 FX 動畫 (~3.5 秒)
+       ============================================================ */
+    function runLaunchCameraFollowFX(star, startX, startY) {
+      playLaunchWhooshSound();
+      const overlay = document.getElementById('launchFxOverlay');
+      const canvas = document.getElementById('launchFxCanvas');
+      const ctx = canvas.getContext('2d');
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      const W = window.innerWidth;
+      const H = window.innerHeight;
+      canvas.width = W * dpr;
+      canvas.height = H * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      overlay.classList.add('active');
+
+      // 讓創造舞台鏡頭跟隨向下退場
+      const creationStage = document.getElementById('creationStage');
+      creationStage.classList.remove('is-revealing', 'reveal-done');
+      creationStage.classList.add('camera-pan-down');
+
+      const targetX = star.x * W;
+      const targetY = star.y * H;
+      const sprite = loadedStarSprites[star.type];
+
+      // 垂直星流（向上飛行的視覺視差）
+      const streaks = Array.from({ length: 72 }, () => ({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        len: 14 + Math.random() * 54,
+        speed: 4 + Math.random() * 11,
+        alpha: 0.25 + Math.random() * 0.65,
+        color: Math.random() > 0.7 ? '#fde047' : '#e0e7ff'
+      }));
+
+      // 彗星尾塵粒子
+      const trail = [];
+      const startTime = performance.now();
+      const totalDur = 3550;
+
+      function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
+      function easeInOutQuad(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
+
+      function frame(now) {
+        const elapsed = now - startTime;
+        const p = Math.min(1, elapsed / totalDur);
+
+        ctx.clearRect(0, 0, W, H);
+
+        // Phase C: 深空背景漸變與水彩星雲氛圍
+        if (elapsed > 1100) {
+          const bgAlpha = Math.min(0.88, (elapsed - 1100) / 1100) * (p > 0.85 ? (1 - p) / 0.15 : 1);
+          const neb = ctx.createRadialGradient(W * 0.3, H * 0.3, 20, W * 0.5, H * 0.5, Math.max(W, H) * 0.85);
+          neb.addColorStop(0, `rgba(167, 139, 250, ${bgAlpha * 0.32})`);
+          neb.addColorStop(0.45, `rgba(129, 140, 248, ${bgAlpha * 0.2})`);
+          neb.addColorStop(1, `rgba(8, 9, 20, ${bgAlpha * 0.92})`);
+          ctx.fillStyle = neb;
+          ctx.fillRect(0, 0, W, H);
+        }
+
+        // 垂直星流（速度隨階段先加速後減速）
+        const speedFactor = p < 0.65 ? Math.sin((p / 0.65) * Math.PI) : Math.max(0, (1 - p) * 0.6);
+        streaks.forEach(s => {
+          s.y += s.speed * (0.25 + speedFactor * 2.4);
+          if (s.y > H + 60) {
+            s.y = -60;
+            s.x = Math.random() * W;
+          }
+          ctx.strokeStyle = s.color;
+          ctx.globalAlpha = s.alpha * Math.min(1, speedFactor * 1.6);
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(s.x, s.y);
+          ctx.lineTo(s.x, s.y - s.len * (0.3 + speedFactor * 1.2));
+          ctx.stroke();
+        });
+        ctx.globalAlpha = 1;
+
+        // 計算飛行中星辰位置與縮放
+        let curX = startX;
+        let curY = startY;
+        let scale = 1;
+
+        if (elapsed < 450) {
+          // Phase A: 蓄力放大與脈衝
+          const t = elapsed / 450;
+          scale = 1 + Math.sin(t * Math.PI) * 0.28;
+          curY = startY + Math.sin(t * Math.PI) * 14;
+        } else if (elapsed < 2200) {
+          // Phase B: 向上高速飛入高空
+          const t = easeInOutQuad((elapsed - 450) / 1750);
+          curX = startX + (W / 2 - startX) * t;
+          curY = startY + (H * 0.16 - startY) * t;
+          scale = 1.15 - t * 0.22;
+        } else {
+          // Phase C/D: 柔和弧線降落進共創星海軌道
+          const t = easeOutCubic((elapsed - 2200) / (totalDur - 2200));
+          curX = W / 2 + (targetX - W / 2) * t;
+          curY = H * 0.16 + (targetY - H * 0.16) * t;
+          scale = 0.93 - t * 0.38;
+        }
+
+        // 產生彗星尾塵粒子
+        if (elapsed > 350 && elapsed < 3100) {
+          for (let i = 0; i < 3; i++) {
+            trail.push({
+              x: curX + (Math.random() - 0.5) * 18,
+              y: curY + (Math.random() - 0.5) * 12,
+              vx: (Math.random() - 0.5) * 1.2,
+              vy: 1.5 + Math.random() * 2.8,
+              r: 2 + Math.random() * 4.5,
+              life: 1,
+              color: i === 0 ? star.color : '#fde047'
+            });
+          }
+        }
+
+        // 繪製尾塵
+        for (let i = trail.length - 1; i >= 0; i--) {
+          const pt = trail[i];
+          pt.x += pt.vx;
+          pt.y += pt.vy;
+          pt.life -= 0.025;
+          if (pt.life <= 0) { trail.splice(i, 1); continue; }
+          ctx.globalAlpha = pt.life * 0.8;
+          ctx.fillStyle = pt.color;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, pt.r * pt.life, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        // 繪製飛行星辰本體與光暈
+        const glowR = 64 * scale;
+        const glow = ctx.createRadialGradient(curX, curY, 4, curX, curY, glowR);
+        glow.addColorStop(0, star.color);
+        glow.addColorStop(0.45, star.color + '88');
+        glow.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(curX, curY, glowR, 0, Math.PI * 2);
+        ctx.fill();
+
+        const drawSize = 86 * scale;
+        if (sprite && sprite.complete && sprite.naturalWidth > 0) {
+          ctx.drawImage(sprite, curX - drawSize / 2, curY - drawSize / 2, drawSize, drawSize);
+        }
+
+        if (elapsed >= 2350 && !document.getElementById('stageSeaOfStars').classList.contains('flex')) {
+          openSeaOfStars(true);
+        }
+
+        if (elapsed < totalDur) {
+          requestAnimationFrame(frame);
+        } else {
+          overlay.classList.remove('active');
+          creationStage.classList.remove('camera-pan-down');
+          showToast(`✨「${star.name}」已進入共創星海！`);
+        }
+      }
+
+      requestAnimationFrame(frame);
+    }
+
+    /* ============================================================
+       8. 即時多人漂浮星海 Canvas 與 Tooltip
+       ============================================================ */
+    const seaCanvas = document.getElementById('seaCanvas');
+    const seaCtx = seaCanvas.getContext('2d');
+    let bgStars = [];
+    let hoveredStar = null;
+
+    // 投影星海視角控制（平滑縮放／平移，僅於本機前端運算，不回寫 Firebase）
+    let camZoom = 1;
+    let targetZoom = 1;
+    let camPanX = 0;
+    let targetPanX = 0;
+    let camPanY = 0;
+    let targetPanY = 0;
+
+    // 各星辰的暫態波動偏移量（與 starsData 分離，避免污染雲端與本地資料）
+    const starWaveMap = new Map();
+    const handParticles = [];
+    const walkWaves = [];
+
+    // 觀眾走動方向偵測（輕量鏡像背景差分＋移動質心，僅於本機端運算）
+    const FLOW_W = 48;
+    const FLOW_H = 36;
+    const walkFlowCanvas = document.createElement('canvas');
+    walkFlowCanvas.width = FLOW_W;
+    walkFlowCanvas.height = FLOW_H;
+    const walkFlowCtx = walkFlowCanvas.getContext('2d', { willReadFrequently: true });
+    let bgGrayFrame = null;
+    let hasPrevMotion = false;
+    let prevMotionCx = 0.5;
+    let prevMotionCy = 0.5;
+    let smoothMotionX = 0.5;
+    let smoothMotionY = 0.5;
+    let walkDirSmoothX = 0;
+    let walkDirSmoothY = 0;
+    let noMotionFrames = 0;
+    let lastMotionSampleTs = 0;
+    let lastWalkSeenTs = 0;
+    let lastWalkWaveSpawnTs = 0;
+    let motionDetected = false;
+    let walkDirectionLabel = '';
+
+    // 手部追蹤狀態與游標光暈
+    let handTrackingActive = false;
+    let handDetected = false;
+    let showHandPreview = true;
+    let handDetector = null;
+    let handStream = null;
+    let handRafId = null;
+    let handSessionToken = 0;
+    let isSendingFrame = false;
+    let smoothPalmX = 0;
+    let smoothPalmY = 0;
+    let hasPrevPalm = false;
+    let isPinching = false;
+    let lastRippleX = 0;
+    let lastRippleY = 0;
+    let lastHandSeenTs = 0;
+    let lastZoomBadgeText = '';
+    let currentGestureMode = 'idle';
+    let lastGestureStatusKey = '';
+    let lastGestureStatusText = '';
+    let handCursorAlpha = 0;
+    let handAutoRetryTimer = null;
+    let handAutoRetryCount = 0;
+    let seaAnimStarted = false;
+
+    // 縮放手勢持續加速追蹤狀態
+    let zoomHoldGesture = null;
+    let zoomHoldStartTs = 0;
+    let lastZoomStepTs = 0;
+
+    const HAND_CONNECTIONS = [
+      [0, 1], [1, 2], [2, 3], [3, 4],
+      [0, 5], [5, 6], [6, 7], [7, 8],
+      [5, 9], [9, 10], [10, 11], [11, 12],
+      [9, 13], [13, 14], [14, 15], [15, 16],
+      [13, 17], [17, 18], [18, 19], [19, 20],
+      [0, 17]
+    ];
+
+    function wrapMod(n, m) {
+      return ((n % m) + m) % m;
+    }
+
+    function getStarWave(id) {
+      let wv = starWaveMap.get(id);
+      if (!wv) {
+        wv = { x: 0, y: 0, vx: 0, vy: 0 };
+        starWaveMap.set(id, wv);
+      }
+      return wv;
+    }
+
+    function clampCameraTargets() {
+      targetZoom = Math.max(0.45, Math.min(2.8, targetZoom));
+      const W = window.innerWidth;
+      const H = window.innerHeight;
+      const zoomExtra = Math.max(0, targetZoom - 1);
+      const maxPanX = Math.max(120, W * 0.5 * zoomExtra + 120);
+      const maxPanY = Math.max(100, H * 0.5 * zoomExtra + 100);
+      targetPanX = Math.max(-maxPanX, Math.min(maxPanX, targetPanX));
+      targetPanY = Math.max(-maxPanY, Math.min(maxPanY, targetPanY));
+    }
+
+    function drawRoundedRectPath(ctx, x, y, w, h, r) {
+      const rr = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + rr, y);
+      ctx.lineTo(x + w - rr, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + rr);
+      ctx.lineTo(x + w, y + h - rr);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+      ctx.lineTo(x + rr, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - rr);
+      ctx.lineTo(x, y + rr);
+      ctx.quadraticCurveTo(x, y, x + rr, y);
+      ctx.closePath();
+    }
+
+    function resizeSeaCanvas() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const W = window.innerWidth;
+      const H = window.innerHeight;
+      seaCanvas.width = Math.max(1, Math.floor(W * dpr));
+      seaCanvas.height = Math.max(1, Math.floor(H * dpr));
+      seaCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      if (bgStars.length === 0) {
+        const count = Math.min(180, Math.max(90, Math.round((W * H) / 10000)));
+        bgStars = Array.from({ length: count }, () => ({
+          x: Math.random() * W,
+          y: Math.random() * H,
+          r: 0.7 + Math.random() * 1.9,
+          phase: Math.random() * Math.PI * 2,
+          speed: 0.012 + Math.random() * 0.025,
+          waveX: 0,
+          waveY: 0,
+          waveVx: 0,
+          waveVy: 0
+        }));
+      } else {
+        bgStars.forEach(s => {
+          s.x = wrapMod(s.x, W);
+          s.y = wrapMod(s.y, H);
+        });
+      }
+      clampCameraTargets();
+    }
+
+    function animateSea() {
+      const W = window.innerWidth;
+      const H = window.innerHeight;
+      const nowMs = Date.now();
+
+      // 投影互動 6 秒無人操作後自動緩慢復原至全景
+      if (handTrackingActive && !handDetected && !isWalkingActive() && (nowMs - lastHandSeenTs > 6000)) {
+        targetZoom += (1 - targetZoom) * 0.012;
+        targetPanX += (0 - targetPanX) * 0.015;
+        targetPanY += (0 - targetPanY) * 0.015;
+      }
+
+      camZoom += (targetZoom - camZoom) * 0.1;
+      camPanX += (targetPanX - camPanX) * 0.12;
+      camPanY += (targetPanY - camPanY) * 0.12;
+
+      if (handTrackingActive) {
+        const badgeText = camZoom.toFixed(2) + 'x';
+        if (badgeText !== lastZoomBadgeText) {
+          const badgeEl = document.getElementById('gestureZoomBadge');
+          if (badgeEl) badgeEl.textContent = badgeText;
+          lastZoomBadgeText = badgeText;
+        }
+      }
+
+      // 1) 深藍漸變深空基底（近似最初的深邃宇宙色調）
+      const baseSky = seaCtx.createRadialGradient(W * 0.22, H * 0.16, 10, W * 0.5, H * 0.5, Math.max(W, H) * 0.9);
+      baseSky.addColorStop(0, '#1c1945');
+      baseSky.addColorStop(0.48, '#10132b');
+      baseSky.addColorStop(1, '#080914');
+      seaCtx.fillStyle = baseSky;
+      seaCtx.fillRect(0, 0, W, H);
+
+      // 2) 動態繪製壓暗後的背景圖，隨 camZoom 微微縮放與視差平移（保留足夠邊界避免縮小時露邊）
+      if (seaBgImg.complete && seaBgImg.naturalWidth > 0 && seaBgImg.naturalHeight > 0) {
+        const imgRatio = seaBgImg.naturalWidth / seaBgImg.naturalHeight;
+        const viewRatio = W / Math.max(1, H);
+        let drawW, drawH;
+        if (viewRatio > imgRatio) {
+          drawW = W;
+          drawH = W / imgRatio;
+        } else {
+          drawH = H;
+          drawW = H * imgRatio;
+        }
+        const bgScale = Math.max(1.03, Math.min(1.52, 1.14 + (camZoom - 1) * 0.19));
+        drawW *= bgScale;
+        drawH *= bgScale;
+
+        const maxShiftX = Math.max(0, (drawW - W) * 0.48);
+        const maxShiftY = Math.max(0, (drawH - H) * 0.48);
+        const shiftX = Math.max(-maxShiftX, Math.min(maxShiftX, camPanX * 0.08));
+        const shiftY = Math.max(-maxShiftY, Math.min(maxShiftY, camPanY * 0.08));
+
+        seaCtx.save();
+        seaCtx.globalAlpha = 0.5;
+        seaCtx.drawImage(seaBgImg, (W - drawW) / 2 + shiftX, (H - drawH) / 2 + shiftY, drawW, drawH);
+        seaCtx.restore();
+      }
+
+      // 3) 深藍色壓暗漸層遮罩，將背景色調統一沉降至深邃深空
+      const darkVeil = seaCtx.createRadialGradient(W * 0.22, H * 0.16, 10, W * 0.5, H * 0.5, Math.max(W, H) * 0.88);
+      darkVeil.addColorStop(0, 'rgba(28, 25, 69, 0.30)');
+      darkVeil.addColorStop(0.5, 'rgba(16, 19, 43, 0.48)');
+      darkVeil.addColorStop(1, 'rgba(8, 9, 20, 0.68)');
+      seaCtx.fillStyle = darkVeil;
+      seaCtx.fillRect(0, 0, W, H);
+
+      // 4) 細微水彩星雲光暈點綴
+      const neb1 = seaCtx.createRadialGradient(W * 0.2, H * 0.18, 20, W * 0.25, H * 0.22, Math.max(W, H) * 0.6);
+      neb1.addColorStop(0, 'rgba(167, 139, 250, 0.12)');
+      neb1.addColorStop(0.55, 'rgba(99, 102, 241, 0.05)');
+      neb1.addColorStop(1, 'rgba(8, 9, 20, 0)');
+      seaCtx.fillStyle = neb1;
+      seaCtx.fillRect(0, 0, W, H);
+
+      const neb2 = seaCtx.createRadialGradient(W * 0.82, H * 0.76, 20, W * 0.78, H * 0.72, Math.max(W, H) * 0.52);
+      neb2.addColorStop(0, 'rgba(244, 114, 182, 0.07)');
+      neb2.addColorStop(0.55, 'rgba(253, 224, 71, 0.025)');
+      neb2.addColorStop(1, 'rgba(8, 9, 20, 0)');
+      seaCtx.fillStyle = neb2;
+      seaCtx.fillRect(0, 0, W, H);
+
+      // 更新由觀眾走動觸發的星海波動浪紋
+      updateWalkWaves();
+
+      // 背景閃爍繁星（支援視差縮放／拖曳無限循環與走動波動回彈）
+      bgStars.forEach(s => {
+        s.phase += s.speed;
+        const pxOff = (s.x - W / 2) * (1 + (camZoom - 1) * 0.42) + W / 2 + camPanX * 0.38;
+        const pyOff = (s.y - H / 2) * (1 + (camZoom - 1) * 0.42) + H / 2 + camPanY * 0.38;
+        const baseBx = wrapMod(pxOff, W);
+        const baseBy = wrapMod(pyOff, H);
+
+        for (let i = 0; i < walkWaves.length; i++) {
+          const f = computeWalkWaveForce(walkWaves[i], baseBx, baseBy, 0.45);
+          if (f) {
+            s.waveVx += f.fx;
+            s.waveVy += f.fy;
+          }
+        }
+
+        s.waveVx += -s.waveX * 0.03;
+        s.waveVy += -s.waveY * 0.03;
+        s.waveVx *= 0.89;
+        s.waveVy *= 0.89;
+        s.waveX = Math.max(-60, Math.min(60, s.waveX + s.waveVx));
+        s.waveY = Math.max(-60, Math.min(60, s.waveY + s.waveVy));
+
+        const bx = baseBx + s.waveX;
+        const by = baseBy + s.waveY;
+        const a = 0.25 + (Math.sin(s.phase) + 1) * 0.35;
+        seaCtx.fillStyle = `rgba(255,255,255,${a})`;
+        seaCtx.beginPath();
+        seaCtx.arc(bx, by, s.r * (0.9 + 0.14 * camZoom), 0, Math.PI * 2);
+        seaCtx.fill();
+      });
+
+      // 套用投影視角縮放與平移轉換繪製玩家共創星辰
+      seaCtx.save();
+      starsData.forEach(st => {
+        st.x += st.vx;
+        st.y += st.vy;
+        if (st.x < 0.06 || st.x > 0.94) st.vx *= -1;
+        if (st.y < 0.1 || st.y > 0.88) st.vy *= -1;
+
+        const wv = getStarWave(st.id);
+        const sx = (st.x * W + wv.x - W / 2) * camZoom + W / 2 + camPanX;
+        const sy = (st.y * H + wv.y - H / 2) * camZoom + H / 2 + camPanY;
+
+        for (let i = 0; i < walkWaves.length; i++) {
+          const f = computeWalkWaveForce(walkWaves[i], sx, sy, 1);
+          if (f) {
+            wv.vx += f.fx / camZoom;
+            wv.vy += f.fy / camZoom;
+          }
+        }
+
+        wv.vx += -wv.x * 0.028;
+        wv.vy += -wv.y * 0.028;
+        wv.vx *= 0.88;
+        wv.vy *= 0.88;
+        wv.x = Math.max(-130, Math.min(130, wv.x + wv.vx));
+        wv.y = Math.max(-130, Math.min(130, wv.y + wv.vy));
+
+        const baseSize = (st.size || 42) * camZoom;
+        st._screenX = sx;
+        st._screenY = sy;
+        st._screenR = baseSize * 0.54;
+
+        // 略過完全在視窗外的星辰
+        if (sx < -160 || sx > W + 160 || sy < -160 || sy > H + 160) return;
+
+        const starColor = st.color || '#fde047';
+        const isHighlighted = (st.id === highlightStarId && nowMs < highlightUntil);
+        const isHovered = (hoveredStar && hoveredStar.id === st.id);
+
+        // 新登場星辰金色脈衝光環
+        if (isHighlighted) {
+          const pulse = (Math.sin(nowMs * 0.008) + 1) * 0.5;
+          seaCtx.save();
+          seaCtx.strokeStyle = `rgba(253, 224, 71, ${0.42 + pulse * 0.5})`;
+          seaCtx.lineWidth = 2.4;
+          seaCtx.beginPath();
+          seaCtx.arc(sx, sy, baseSize * (0.72 + pulse * 0.42), 0, Math.PI * 2);
+          seaCtx.stroke();
+          seaCtx.restore();
+        }
+
+        // 外圍光暈
+        const glowR = baseSize * (isHovered ? 1.55 : 1.28);
+        const glow = seaCtx.createRadialGradient(sx, sy, 2, sx, sy, glowR);
+        glow.addColorStop(0, starColor + 'aa');
+        glow.addColorStop(0.45, starColor + '44');
+        glow.addColorStop(1, 'rgba(0,0,0,0)');
+        seaCtx.fillStyle = glow;
+        seaCtx.beginPath();
+        seaCtx.arc(sx, sy, glowR, 0, Math.PI * 2);
+        seaCtx.fill();
+
+        // 星辰貼圖（尚未載入完成則以發光圓球備援）
+        const sprite = loadedStarSprites[st.type] || loadedStarSprites[1];
+        const drawSize = isHovered ? baseSize * 1.16 : baseSize;
+        if (sprite && sprite.complete && sprite.naturalWidth > 0) {
+          seaCtx.drawImage(sprite, sx - drawSize / 2, sy - drawSize / 2, drawSize, drawSize);
+        } else {
+          seaCtx.fillStyle = starColor;
+          seaCtx.beginPath();
+          seaCtx.arc(sx, sy, drawSize * 0.34, 0, Math.PI * 2);
+          seaCtx.fill();
+        }
+
+        // 星辰名稱標籤
+        const labelFontSize = Math.max(10, Math.min(15, 11 * Math.pow(camZoom, 0.35)));
+        seaCtx.font = `600 ${labelFontSize}px "Space Grotesk", "Noto Sans TC", sans-serif`;
+        seaCtx.textAlign = 'center';
+        seaCtx.textBaseline = 'top';
+        seaCtx.fillStyle = 'rgba(8, 9, 20, 0.72)';
+        seaCtx.fillText(st.name || '無名星辰', sx + 1, sy + drawSize * 0.5 + 3);
+        seaCtx.fillStyle = isHighlighted ? '#fef08a' : 'rgba(248, 250, 252, 0.92)';
+        seaCtx.fillText(st.name || '無名星辰', sx, sy + drawSize * 0.5 + 2);
+
+        // 留言氣泡（可於後台切換顯示）
+        if (appSettings.showMessageBubbles && st.message) {
+          const msgText = st.message.length > 18 ? st.message.slice(0, 17) + '…' : st.message;
+          const bFont = Math.max(9.5, Math.min(13, 10.5 * Math.pow(camZoom, 0.25)));
+          seaCtx.font = `400 ${bFont}px "Noto Sans TC", sans-serif`;
+          const tw = seaCtx.measureText(msgText).width;
+          const padX = 9;
+          const bw = tw + padX * 2;
+          const bh = bFont + 10;
+          const bx = sx - bw / 2;
+          const by = sy - drawSize * 0.5 - bh - 6;
+
+          drawRoundedRectPath(seaCtx, bx, by, bw, bh, bh / 2);
+          seaCtx.fillStyle = 'rgba(16, 19, 43, 0.68)';
+          seaCtx.fill();
+          seaCtx.strokeStyle = isHighlighted ? 'rgba(253, 224, 71, 0.65)' : 'rgba(167, 139, 250, 0.35)';
+          seaCtx.lineWidth = 1;
+          seaCtx.stroke();
+
+          seaCtx.textBaseline = 'middle';
+          seaCtx.fillStyle = 'rgba(254, 243, 199, 0.95)';
+          seaCtx.fillText(msgText, sx, by + bh / 2 + 0.5);
+        }
+      });
+      seaCtx.restore();
+
+      // 螢幕空間：繪製隨著觀眾走動方向掃過的微光星海波浪
+      drawWalkWaves(seaCtx);
+
+      // 螢幕空間：繪製手勢移動後方的流星感小粒子（稍縱即逝，主光點維持不變）
+      for (let i = handParticles.length - 1; i >= 0; i--) {
+        const pt = handParticles[i];
+        pt.x += pt.vx;
+        pt.y += pt.vy;
+        pt.vx *= 0.94;
+        pt.vy *= 0.94;
+        pt.life--;
+        if (pt.life <= 0) {
+          handParticles.splice(i, 1);
+          continue;
+        }
+        const ratio = pt.life / pt.maxLife;
+        const alpha = ratio * ratio * 0.92;
+        const tailX = pt.x - pt.vx * pt.tailScale * (0.45 + ratio * 0.55);
+        const tailY = pt.y - pt.vy * pt.tailScale * (0.45 + ratio * 0.55);
+
+        seaCtx.save();
+        // 細緻流星尾跡
+        const tailGrad = seaCtx.createLinearGradient(tailX, tailY, pt.x, pt.y);
+        tailGrad.addColorStop(0, `rgba(${pt.rgb}, 0)`);
+        tailGrad.addColorStop(0.62, `rgba(${pt.rgb}, ${alpha * 0.65})`);
+        tailGrad.addColorStop(1, `rgba(255, 255, 255, ${alpha})`);
+        seaCtx.strokeStyle = tailGrad;
+        seaCtx.lineWidth = Math.max(0.7, pt.size * ratio * 1.15);
+        seaCtx.lineCap = 'round';
+        seaCtx.beginPath();
+        seaCtx.moveTo(tailX, tailY);
+        seaCtx.lineTo(pt.x, pt.y);
+        seaCtx.stroke();
+
+        // 流星頭部微光星點
+        seaCtx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+        seaCtx.beginPath();
+        seaCtx.arc(pt.x, pt.y, Math.max(0.6, pt.size * 0.72 * ratio), 0, Math.PI * 2);
+        seaCtx.fill();
+        seaCtx.restore();
+      }
+
+      // 螢幕空間：繪製偵測到的手掌光暈游標
+      const targetCursorAlpha = (handTrackingActive && handDetected) ? 0.9 : 0;
+      handCursorAlpha += (targetCursorAlpha - handCursorAlpha) * 0.14;
+      if (handCursorAlpha > 0.02) {
+        const haloColor = currentGestureMode === 'pinch'
+          ? '244, 114, 182'
+          : (currentGestureMode === 'open'
+            ? '253, 224, 71'
+            : (currentGestureMode === 'fist' ? '129, 140, 248' : '167, 139, 250'));
+        const g = seaCtx.createRadialGradient(smoothPalmX, smoothPalmY, 3, smoothPalmX, smoothPalmY, 38);
+        g.addColorStop(0, `rgba(${haloColor}, ${0.55 * handCursorAlpha})`);
+        g.addColorStop(0.55, `rgba(${haloColor}, ${0.18 * handCursorAlpha})`);
+        g.addColorStop(1, `rgba(${haloColor}, 0)`);
+        seaCtx.fillStyle = g;
+        seaCtx.beginPath();
+        seaCtx.arc(smoothPalmX, smoothPalmY, 38, 0, Math.PI * 2);
+        seaCtx.fill();
+      }
+
+      requestAnimationFrame(animateSea);
+    }
+
+    function findStarAt(clientX, clientY) {
+      for (let i = starsData.length - 1; i >= 0; i--) {
+        const st = starsData[i];
+        if (typeof st._screenX !== 'number' || typeof st._screenY !== 'number') continue;
+        const hitR = Math.max(26, (st._screenR || 22) + 8);
+        if (Math.hypot(clientX - st._screenX, clientY - st._screenY) <= hitR) {
+          return st;
+        }
+      }
+      return null;
+    }
+
+    function showTooltipForStar(st, clientX, clientY) {
+      if (document.body.classList.contains('projection-mode')) return;
+      const card = document.getElementById('starTooltipCard');
+      if (!card || !st) return;
+
+      document.getElementById('ttColorDot').style.backgroundColor = st.color || '#fde047';
+      document.getElementById('ttName').textContent = st.name || '無名星辰';
+      document.getElementById('ttScore').textContent = `${st.score ?? 5} / 5`;
+      document.getElementById('ttType').textContent = STAR_ASSETS[st.type]?.name || '專屬星辰';
+      document.getElementById('ttMessage').textContent = st.message ? `「${st.message}」` : '這位旅人靜靜地留下了星光。';
+
+      card.classList.remove('hidden');
+      const rect = card.getBoundingClientRect();
+      const pad = 12;
+      let left = clientX + 16;
+      let top = clientY - rect.height - 12;
+      if (left + rect.width + pad > window.innerWidth) {
+        left = Math.max(pad, window.innerWidth - rect.width - pad);
+      }
+      if (left < pad) left = pad;
+      if (top < pad) top = Math.min(window.innerHeight - rect.height - pad, clientY + 18);
+      if (top < pad) top = pad;
+
+      card.style.left = left + 'px';
+      card.style.top = top + 'px';
+    }
+
+    function hideTooltip() {
+      const card = document.getElementById('starTooltipCard');
+      if (card) card.classList.add('hidden');
+      hoveredStar = null;
+    }
+
+    seaCanvas.addEventListener('mousemove', (e) => {
+      if (document.body.classList.contains('projection-mode')) {
+        seaCanvas.style.cursor = 'default';
+        return;
+      }
+      const st = findStarAt(e.clientX, e.clientY);
+      hoveredStar = st;
+      if (st) {
+        seaCanvas.style.cursor = 'pointer';
+        showTooltipForStar(st, e.clientX, e.clientY);
+      } else {
+        seaCanvas.style.cursor = 'default';
+        hideTooltip();
+      }
+    });
+
+    seaCanvas.addEventListener('mouseleave', () => {
+      hideTooltip();
+    });
+
+    seaCanvas.addEventListener('click', (e) => {
+      if (document.body.classList.contains('projection-mode')) return;
+      const st = findStarAt(e.clientX, e.clientY);
+      hoveredStar = st;
+      if (st) {
+        showTooltipForStar(st, e.clientX, e.clientY);
+      } else {
+        hideTooltip();
+      }
+    });
+
+    seaCanvas.addEventListener('dblclick', () => {
+      if (document.body.classList.contains('projection-mode')) {
+        resetProjectionView(true);
+      }
+    });
+
+    seaCanvas.addEventListener('touchstart', (e) => {
+      if (document.body.classList.contains('projection-mode') || !e.touches || e.touches.length === 0) return;
+      const t = e.touches[0];
+      const st = findStarAt(t.clientX, t.clientY);
+      hoveredStar = st;
+      if (st) {
+        showTooltipForStar(st, t.clientX, t.clientY);
+      } else {
+        hideTooltip();
+      }
+    }, { passive: true });
+
+    /* ============================================================
+       9. 投影模式與即時手勢／走動方向星海波動互動
+       ============================================================ */
+    function enterProjectionMode() {
+      hideTooltip();
+      closeAdminModal();
+      closeCustomizeModal();
+      document.body.classList.add('projection-mode');
+      updateHandControlUI();
+      if (!handTrackingActive) {
+        startHandTracking(true);
+      } else {
+        showToast('已進入投影星海模式（按 ESC 或右下角按鈕退出）');
+      }
+    }
+
+    function exitProjectionMode() {
+      document.body.classList.remove('projection-mode');
+      stopHandTracking();
+      resetProjectionView(false);
+    }
+
+    function resetProjectionView(notify = false) {
+      targetZoom = 1;
+      targetPanX = 0;
+      targetPanY = 0;
+      starWaveMap.clear();
+      walkWaves.length = 0;
+      handParticles.length = 0;
+      if (notify) showToast('↺ 已重置星海視角');
+    }
+
+    function setGestureStatus(mode, text, dotColor = '#c4b5fd') {
+      currentGestureMode = mode;
+      if (mode === lastGestureStatusKey && text === lastGestureStatusText) return;
+      lastGestureStatusKey = mode;
+      lastGestureStatusText = text;
+
+      const textEl = document.getElementById('gestureStatusText');
+      const dotEl = document.getElementById('gestureStatusDot');
+      if (textEl) textEl.textContent = text;
+      if (dotEl) dotEl.style.backgroundColor = dotColor;
+    }
+
+    function updateHandControlUI() {
+      const btn = document.getElementById('toggleHandBtn');
+      const icon = document.getElementById('toggleHandIcon');
+      const label = document.getElementById('toggleHandLabel');
+      const previewBtn = document.getElementById('toggleHandPreviewBtn');
+      const previewWrap = document.getElementById('handPreviewWrap');
+      const statusPill = document.getElementById('gestureStatusPill');
+
+      if (btn) btn.classList.toggle('hand-btn-active', handTrackingActive);
+      if (icon) icon.textContent = handTrackingActive ? '🟢' : '🖐️';
+      if (label) label.textContent = handTrackingActive ? '關閉手勢互動' : '開啟手勢互動';
+
+      if (previewBtn) {
+        previewBtn.classList.toggle('hidden', !handTrackingActive);
+        previewBtn.classList.toggle('flex', handTrackingActive);
+        previewBtn.classList.toggle('hand-btn-active', handTrackingActive && showHandPreview);
+      }
+      if (previewWrap) {
+        previewWrap.classList.toggle('is-visible', handTrackingActive && showHandPreview);
+      }
+      if (statusPill) {
+        statusPill.classList.toggle('is-visible', handTrackingActive);
+      }
+    }
+
+    function toggleHandPreview() {
+      showHandPreview = !showHandPreview;
+      updateHandControlUI();
+    }
+
+    // 產生稍縱即逝的流星感小粒子，沿著手勢移動的反方向飄散
+    function spawnHandParticles(x, y, rgb = '196, 181, 253', moveDx = 0, moveDy = 0, count = 3) {
+      const moveSpeed = Math.hypot(moveDx, moveDy);
+      const baseVx = moveSpeed > 0.5 ? (-moveDx / moveSpeed) * Math.min(2.6, 0.9 + moveSpeed * 0.14) : 0;
+      const baseVy = moveSpeed > 0.5 ? (-moveDy / moveSpeed) * Math.min(2.6, 0.9 + moveSpeed * 0.14) : 0;
+
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const spread = 0.35 + Math.random() * 1.1;
+        const jitterR = Math.random() * 8;
+        const vx = baseVx + Math.cos(angle) * spread;
+        const vy = baseVy + Math.sin(angle) * spread;
+        const maxLife = 16 + Math.floor(Math.random() * 14);
+        handParticles.push({
+          x: x + Math.cos(angle) * jitterR,
+          y: y + Math.sin(angle) * jitterR,
+          vx,
+          vy,
+          tailScale: 5.5 + Math.random() * 4.5,
+          size: 1.0 + Math.random() * 1.6,
+          life: maxLife,
+          maxLife,
+          rgb
+        });
+      }
+      if (handParticles.length > 90) {
+        handParticles.splice(0, handParticles.length - 90);
+      }
+    }
+
+    function resetWalkingMotionState() {
+      bgGrayFrame = null;
+      hasPrevMotion = false;
+      prevMotionCx = 0.5;
+      prevMotionCy = 0.5;
+      smoothMotionX = 0.5;
+      smoothMotionY = 0.5;
+      walkDirSmoothX = 0;
+      walkDirSmoothY = 0;
+      noMotionFrames = 0;
+      lastMotionSampleTs = 0;
+      lastWalkSeenTs = 0;
+      lastWalkWaveSpawnTs = 0;
+      motionDetected = false;
+      walkDirectionLabel = '';
+    }
+
+    function isWalkingActive() {
+      return motionDetected && (Date.now() - lastWalkSeenTs < 1200);
+    }
+
+    function getWalkDirectionLabel(dx, dy) {
+      if (Math.abs(dx) >= Math.abs(dy) * 0.7) {
+        return dx > 0 ? '向右走動 ➔ 星海波動' : '向左走動 ← 星海波動';
+      }
+      return dy > 0 ? '向下移動 ↓ 星海波動' : '向上移動 ↑ 星海波動';
+    }
+
+    function spawnWalkWave(originX, originY, dirX, dirY, speedMag, energyRatio) {
+      const W = window.innerWidth;
+      const H = window.innerHeight;
+      const speed = 6.2 + Math.min(speedMag * 260, 8.8);
+      const maxLife = Math.max(70, Math.round((Math.max(W, H) * 1.12) / speed));
+      const strength = Math.min(3.6, 1.25 + speedMag * 78 + energyRatio * 4.5);
+
+      walkWaves.push({
+        originX,
+        originY,
+        dirX,
+        dirY,
+        speed,
+        frontPos: -30,
+        width: 140 + Math.min(energyRatio * 360, 80),
+        spread: Math.max(W, H) * 0.52,
+        strength,
+        phase: Math.random() * Math.PI * 2,
+        life: maxLife,
+        maxLife
+      });
+
+      if (walkWaves.length > 8) walkWaves.shift();
+    }
+
+    function updateWalkWaves() {
+      for (let i = walkWaves.length - 1; i >= 0; i--) {
+        const w = walkWaves[i];
+        w.frontPos += w.speed;
+        w.phase += 0.14;
+        w.life--;
+        if (w.life <= 0) walkWaves.splice(i, 1);
+      }
+    }
+
+    function computeWalkWaveForce(wave, sx, sy, scale) {
+      const crestX = wave.originX + wave.dirX * wave.frontPos;
+      const crestY = wave.originY + wave.dirY * wave.frontPos;
+      const dx = sx - crestX;
+      const dy = sy - crestY;
+      const dAlong = dx * wave.dirX + dy * wave.dirY;
+      if (Math.abs(dAlong) >= wave.width) return null;
+
+      const dPerp = -dx * wave.dirY + dy * wave.dirX;
+      const perpFade = Math.exp(-(dPerp * dPerp) / (2 * wave.spread * wave.spread));
+      if (perpFade < 0.05) return null;
+
+      const normAlong = dAlong / wave.width;
+      const alongBell = Math.cos(normAlong * Math.PI * 0.5);
+      const lifeRatio = wave.life / wave.maxLife;
+      const envelope = alongBell * alongBell * perpFade * lifeRatio;
+      const perpSway = Math.sin(wave.phase + dPerp * 0.016 + normAlong * Math.PI) * 0.55;
+      const mag = wave.strength * envelope * scale;
+
+      return {
+        fx: (wave.dirX - wave.dirY * perpSway) * mag,
+        fy: (wave.dirY + wave.dirX * perpSway) * mag
+      };
+    }
+
+    function drawWalkWaves(ctx) {
+      if (walkWaves.length === 0) return;
+      ctx.save();
+      ctx.lineCap = 'round';
+      for (let i = 0; i < walkWaves.length; i++) {
+        const w = walkWaves[i];
+        const lifeRatio = w.life / w.maxLife;
+        // 將波浪線條改為柔和半透明（降低峰值不透明度並細化筆觸）
+        const alpha = Math.sin(Math.min(1, 1 - lifeRatio) * Math.PI) * lifeRatio * 0.09;
+        if (alpha < 0.004) continue;
+
+        const crestX = w.originX + w.dirX * w.frontPos;
+        const crestY = w.originY + w.dirY * w.frontPos;
+        const perpX = -w.dirY;
+        const perpY = w.dirX;
+        const halfLen = w.spread * 0.9;
+        const x1 = crestX - perpX * halfLen;
+        const y1 = crestY - perpY * halfLen;
+        const x2 = crestX + perpX * halfLen;
+        const y2 = crestY + perpY * halfLen;
+        const ctrlX = crestX + w.dirX * (46 + Math.sin(w.phase) * 14);
+        const ctrlY = crestY + w.dirY * (46 + Math.sin(w.phase) * 14);
+
+        const grad = ctx.createLinearGradient(x1, y1, x2, y2);
+        grad.addColorStop(0, 'rgba(167, 139, 250, 0)');
+        grad.addColorStop(0.28, `rgba(196, 181, 253, ${alpha * 0.35})`);
+        grad.addColorStop(0.5, `rgba(253, 224, 71, ${alpha})`);
+        grad.addColorStop(0.72, `rgba(165, 180, 252, ${alpha * 0.35})`);
+        grad.addColorStop(1, 'rgba(129, 140, 248, 0)');
+
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.quadraticCurveTo(ctrlX, ctrlY, x2, y2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function analyzeWalkingMotion(videoEl, nowPerf) {
+      if (!handTrackingActive || !videoEl || videoEl.readyState < 2 || !videoEl.videoWidth) return;
+
+      let imgData;
+      try {
+        // 鏡像繪製，與手勢預覽畫面一致：觀眾往畫面右邊走，星波也向右流動
+        walkFlowCtx.save();
+        walkFlowCtx.translate(FLOW_W, 0);
+        walkFlowCtx.scale(-1, 1);
+        walkFlowCtx.drawImage(videoEl, 0, 0, FLOW_W, FLOW_H);
+        walkFlowCtx.restore();
+        imgData = walkFlowCtx.getImageData(0, 0, FLOW_W, FLOW_H).data;
+      } catch (e) {
+        return;
+      }
+
+      const totalPixels = FLOW_W * FLOW_H;
+      const currGray = new Float32Array(totalPixels);
+      for (let i = 0, p = 0; i < totalPixels; i++, p += 4) {
+        currGray[i] = imgData[p] * 0.299 + imgData[p + 1] * 0.587 + imgData[p + 2] * 0.114;
+      }
+
+      if (!bgGrayFrame) {
+        bgGrayFrame = currGray;
+        return;
+      }
+
+      // 使用適應性背景模型偵測緩慢或快速走動的人體輪廓
+      const DIFF_THRESHOLD = 16;
+      const BG_LEARN_RATE = 0.22;
+      let activePixels = 0;
+      let sumWeight = 0;
+      let sumX = 0;
+      let sumY = 0;
+
+      for (let y = 0; y < FLOW_H; y++) {
+        const rowOffset = y * FLOW_W;
+        for (let x = 0; x < FLOW_W; x++) {
+          const idx = rowOffset + x;
+          const diff = Math.abs(currGray[idx] - bgGrayFrame[idx]);
+          if (diff > DIFF_THRESHOLD) {
+            const w = diff - DIFF_THRESHOLD;
+            activePixels++;
+            sumWeight += w;
+            sumX += (x + 0.5) * w;
+            sumY += (y + 0.5) * w;
+          }
+        }
+      }
+
+      const activeRatio = activePixels / totalPixels;
+
+      // 忽略突發全畫面曝光閃爍或燈光開關跳變
+      if (activeRatio > 0.65) {
+        bgGrayFrame.set(currGray);
+        hasPrevMotion = false;
+        noMotionFrames = 0;
+        return;
+      }
+
+      // 更新緩慢適應背景
+      for (let i = 0; i < totalPixels; i++) {
+        bgGrayFrame[i] += (currGray[i] - bgGrayFrame[i]) * BG_LEARN_RATE;
+      }
+
+      // 若正在進行手掌縮放/捏合拖曳，略過較小的局部手臂移動以免誤觸
+      const isZoomOrPan = handDetected && (currentGestureMode === 'open' || currentGestureMode === 'pinch' || currentGestureMode === 'fist');
+      if (isZoomOrPan && activeRatio < 0.06) {
+        return;
+      }
+
+      if (activeRatio < 0.014 || sumWeight <= 0) {
+        noMotionFrames++;
+        if (noMotionFrames >= 4) {
+          hasPrevMotion = false;
+          walkDirSmoothX *= 0.6;
+          walkDirSmoothY *= 0.6;
+        }
+        if (Date.now() - lastWalkSeenTs > 1200) {
+          motionDetected = false;
+          walkDirectionLabel = '';
+        }
+        return;
+      }
+
+      noMotionFrames = 0;
+      const cx = (sumX / sumWeight) / FLOW_W;
+      const cy = (sumY / sumWeight) / FLOW_H;
+
+      if (!hasPrevMotion) {
+        prevMotionCx = cx;
+        prevMotionCy = cy;
+        smoothMotionX = cx;
+        smoothMotionY = cy;
+        hasPrevMotion = true;
+        return;
+      }
+
+      const rawDx = cx - prevMotionCx;
+      const rawDy = cy - prevMotionCy;
+      prevMotionCx = cx;
+      prevMotionCy = cy;
+      smoothMotionX += (cx - smoothMotionX) * 0.45;
+      smoothMotionY += (cy - smoothMotionY) * 0.45;
+
+      // 單幀大幅跳躍（例如畫面另一側突然進人）時重置基準避免錯誤向量
+      const rawSpeed = Math.hypot(rawDx, rawDy);
+      if (rawSpeed > 0.25) {
+        walkDirSmoothX *= 0.5;
+        walkDirSmoothY *= 0.5;
+        return;
+      }
+
+      walkDirSmoothX += (rawDx - walkDirSmoothX) * 0.42;
+      walkDirSmoothY += (rawDy - walkDirSmoothY) * 0.42;
+      const smoothSpeed = Math.hypot(walkDirSmoothX, walkDirSmoothY);
+
+      if (smoothSpeed > 0.005) {
+        const dirX = walkDirSmoothX / smoothSpeed;
+        const dirY = walkDirSmoothY / smoothSpeed;
+        const nowTs = Date.now();
+        lastWalkSeenTs = nowTs;
+        motionDetected = true;
+        walkDirectionLabel = getWalkDirectionLabel(dirX, dirY);
+
+        if (nowPerf - lastWalkWaveSpawnTs >= 250) {
+          lastWalkWaveSpawnTs = nowPerf;
+          const W = window.innerWidth;
+          const H = window.innerHeight;
+          spawnWalkWave(smoothMotionX * W, smoothMotionY * H, dirX, dirY, smoothSpeed, activeRatio);
+        }
+
+        if (!handDetected || currentGestureMode === 'idle') {
+          setGestureStatus('walk', `偵測人流方向：${walkDirectionLabel}`, '#c4b5fd');
+        }
+      } else if (Date.now() - lastWalkSeenTs > 1200) {
+        motionDetected = false;
+        walkDirectionLabel = '';
+      }
+    }
+
+    function landmarkDist(a, b) {
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    }
+
+    function drawHandPreview(videoEl, landmarks) {
+      if (!showHandPreview) return;
+      const pCanvas = document.getElementById('handPreviewCanvas');
+      if (!pCanvas) return;
+      const pCtx = pCanvas.getContext('2d');
+      const cw = pCanvas.width;
+      const ch = pCanvas.height;
+
+      pCtx.clearRect(0, 0, cw, ch);
+      pCtx.save();
+      pCtx.translate(cw, 0);
+      pCtx.scale(-1, 1);
+      pCtx.globalAlpha = 0.62;
+      if (videoEl && videoEl.readyState >= 2) {
+        pCtx.drawImage(videoEl, 0, 0, cw, ch);
+      }
+      pCtx.restore();
+
+      // 繪製偵測到的走動方向箭頭與動態質心（即使未舉手也能確認方向）
+      if (isWalkingActive()) {
+        const speed = Math.hypot(walkDirSmoothX, walkDirSmoothY);
+        if (speed > 0.002) {
+          const dirX = walkDirSmoothX / speed;
+          const dirY = walkDirSmoothY / speed;
+          const sx = smoothMotionX * cw;
+          const sy = smoothMotionY * ch;
+          const arrowLen = Math.min(54, 24 + speed * 720);
+          const ex = sx + dirX * arrowLen;
+          const ey = sy + dirY * arrowLen;
+          const angle = Math.atan2(dirY, dirX);
+
+          pCtx.save();
+          pCtx.fillStyle = 'rgba(253, 224, 71, 0.25)';
+          pCtx.strokeStyle = 'rgba(253, 224, 71, 0.92)';
+          pCtx.lineWidth = 2.6;
+          pCtx.beginPath();
+          pCtx.arc(sx, sy, 12, 0, Math.PI * 2);
+          pCtx.fill();
+          pCtx.stroke();
+
+          pCtx.beginPath();
+          pCtx.moveTo(sx, sy);
+          pCtx.lineTo(ex, ey);
+          pCtx.stroke();
+
+          pCtx.fillStyle = 'rgba(253, 224, 71, 0.95)';
+          pCtx.beginPath();
+          pCtx.moveTo(ex, ey);
+          pCtx.lineTo(ex - Math.cos(angle - 0.52) * 10, ey - Math.sin(angle - 0.52) * 10);
+          pCtx.lineTo(ex - Math.cos(angle + 0.52) * 10, ey - Math.sin(angle + 0.52) * 10);
+          pCtx.closePath();
+          pCtx.fill();
+          pCtx.restore();
+        }
+      }
+
+      if (!landmarks) return;
+
+      // 繪製手部骨架連線（鏡像 X 座標以對齊預覽影像）
+      pCtx.save();
+      pCtx.strokeStyle = isPinching ? 'rgba(244, 114, 182, 0.9)' : 'rgba(167, 139, 250, 0.9)';
+      pCtx.lineWidth = 2;
+      HAND_CONNECTIONS.forEach(([a, b]) => {
+        const pa = landmarks[a];
+        const pb = landmarks[b];
+        if (!pa || !pb) return;
+        pCtx.beginPath();
+        pCtx.moveTo((1 - pa.x) * cw, pa.y * ch);
+        pCtx.lineTo((1 - pb.x) * cw, pb.y * ch);
+        pCtx.stroke();
+      });
+
+      landmarks.forEach((pt, idx) => {
+        const isTip = (idx === 4 || idx === 8);
+        pCtx.fillStyle = (isPinching && isTip) ? '#f472b6' : (isTip ? '#fde047' : '#e0e7ff');
+        pCtx.beginPath();
+        pCtx.arc((1 - pt.x) * cw, pt.y * ch, isTip ? 4.2 : 2.6, 0, Math.PI * 2);
+        pCtx.fill();
+      });
+      pCtx.restore();
+    }
+
+    function resetZoomHold() {
+      zoomHoldGesture = null;
+      zoomHoldStartTs = 0;
+      lastZoomStepTs = 0;
+    }
+
+    function getAcceleratingZoomDelta(gesture, nowTs) {
+      if (zoomHoldGesture !== gesture) {
+        zoomHoldGesture = gesture;
+        zoomHoldStartTs = nowTs;
+        lastZoomStepTs = nowTs;
+      }
+      const holdSec = Math.max(0, (nowTs - zoomHoldStartTs) / 1000);
+      const dtSec = Math.max(0.016, Math.min(0.12, (nowTs - lastZoomStepTs) / 1000 || 0.035));
+      lastZoomStepTs = nowTs;
+      // 起始溫和微調（0.26/秒），隨手勢持續時間加速至最高 2.20/秒
+      const speedPerSec = Math.min(2.2, 0.26 + Math.pow(holdSec, 1.35) * 0.95);
+      return speedPerSec * dtSec;
+    }
+
+    function handleHandResults(results) {
+      if (!handTrackingActive) return;
+      const videoEl = document.getElementById('handVideoInput');
+      const lm = results.multiHandLandmarks && results.multiHandLandmarks[0];
+      const nowPerf = performance.now();
+
+      if (!lm) {
+        handDetected = false;
+        hasPrevPalm = false;
+        isPinching = false;
+        resetZoomHold();
+        if (isWalkingActive()) {
+          setGestureStatus('walk', `偵測人流方向：${walkDirectionLabel}`, '#c4b5fd');
+        } else {
+          setGestureStatus('idle', '等待偵測（張開放大｜握拳縮小｜👌捏合拖曳｜走動波動）', '#c4b5fd');
+        }
+        drawHandPreview(videoEl, null);
+        return;
+      }
+
+      const W = window.innerWidth;
+      const H = window.innerHeight;
+      const rawPalmX = (1 - (lm[0].x + lm[5].x + lm[9].x + lm[13].x + lm[17].x) / 5) * W;
+      const rawPalmY = ((lm[0].y + lm[5].y + lm[9].y + lm[13].y + lm[17].y) / 5) * H;
+
+      if (!hasPrevPalm) {
+        smoothPalmX = rawPalmX;
+        smoothPalmY = rawPalmY;
+        lastRippleX = rawPalmX;
+        lastRippleY = rawPalmY;
+        hasPrevPalm = true;
+      }
+
+      const prevX = smoothPalmX;
+      const prevY = smoothPalmY;
+      smoothPalmX += (rawPalmX - smoothPalmX) * 0.38;
+      smoothPalmY += (rawPalmY - smoothPalmY) * 0.38;
+      const moveDx = smoothPalmX - prevX;
+      const moveDy = smoothPalmY - prevY;
+
+      handDetected = true;
+      lastHandSeenTs = Date.now();
+
+      // 檢查四指伸直狀態與拇指／食指捏合距離
+      const palmScale = Math.max(0.05, landmarkDist(lm[0], lm[9]));
+      const indexExt = landmarkDist(lm[8], lm[0]) > landmarkDist(lm[6], lm[0]) * 1.12;
+      const middleExt = landmarkDist(lm[12], lm[0]) > landmarkDist(lm[10], lm[0]) * 1.12;
+      const ringExt = landmarkDist(lm[16], lm[0]) > landmarkDist(lm[14], lm[0]) * 1.12;
+      const pinkyExt = landmarkDist(lm[20], lm[0]) > landmarkDist(lm[18], lm[0]) * 1.12;
+      const thumbExt = landmarkDist(lm[4], lm[17]) > landmarkDist(lm[3], lm[17]) * 1.08;
+      const extendedCount = [indexExt, middleExt, ringExt, pinkyExt].filter(Boolean).length;
+      const otherExtendedCount = [middleExt, ringExt, pinkyExt].filter(Boolean).length;
+
+      // 大拇指指尖 (4) 與食指指尖 (8) 相觸偵測（類似 👌 手勢）
+      const pinchDist = landmarkDist(lm[4], lm[8]) / palmScale;
+      const wasPinching = isPinching;
+      // 進入拖曳需兩指實際相觸 (< 0.30) 且其餘三指至少伸直兩指，避免握拳誤判；拖曳中保留些許遲滯容錯
+      isPinching = wasPinching
+        ? (pinchDist < 0.39 && otherExtendedCount >= 1)
+        : (pinchDist < 0.30 && otherExtendedCount >= 2);
+      const isOpenPalm = !isPinching && extendedCount >= 4 && thumbExt;
+      // 握拳縮小：四指皆彎曲，且大拇指未明顯向外張開（避免比讚誤觸）
+      const thumbNotExtendedFar = !thumbExt || landmarkDist(lm[4], lm[5]) < palmScale * 0.78;
+      const isClosedFist = !isPinching && extendedCount === 0 && thumbNotExtendedFar;
+
+      // 1) 大拇指與食指相觸（👌）：鎖定縮放並上下左右拖曳視角
+      if (isPinching) {
+        resetZoomHold();
+        if (wasPinching) {
+          targetPanX += (smoothPalmX - prevX) * 1.45;
+          targetPanY += (smoothPalmY - prevY) * 1.45;
+          clampCameraTargets();
+        }
+        if (Math.hypot(smoothPalmX - lastRippleX, smoothPalmY - lastRippleY) > 10) {
+          spawnHandParticles(smoothPalmX, smoothPalmY, '244, 114, 182', moveDx, moveDy, 3);
+          lastRippleX = smoothPalmX;
+          lastRippleY = smoothPalmY;
+        }
+        setGestureStatus('pinch', '👌 捏合拖曳：上下左右移動星海', '#f472b6');
+        drawHandPreview(videoEl, lm);
+        return;
+      }
+
+      // 2) 手掌張開：隨持續時間加速 zoom in
+      if (isOpenPalm) {
+        targetZoom += getAcceleratingZoomDelta('open', nowPerf);
+        clampCameraTargets();
+        if (Math.hypot(smoothPalmX - lastRippleX, smoothPalmY - lastRippleY) > 10) {
+          spawnHandParticles(smoothPalmX, smoothPalmY, '253, 224, 71', moveDx, moveDy, 3);
+          lastRippleX = smoothPalmX;
+          lastRippleY = smoothPalmY;
+        }
+        setGestureStatus('open', '手掌張開：放大星海中', '#fde047');
+      } else if (isClosedFist) {
+        // 3) 握拳：隨持續時間加速 zoom out 縮小宇宙（最小 0.45x）
+        targetZoom -= getAcceleratingZoomDelta('fist', nowPerf);
+        if (targetZoom < 1) {
+          targetPanX += (0 - targetPanX) * 0.06;
+          targetPanY += (0 - targetPanY) * 0.06;
+        }
+        clampCameraTargets();
+        if (Math.hypot(smoothPalmX - lastRippleX, smoothPalmY - lastRippleY) > 10) {
+          spawnHandParticles(smoothPalmX, smoothPalmY, '129, 140, 248', moveDx, moveDy, 3);
+          lastRippleX = smoothPalmX;
+          lastRippleY = smoothPalmY;
+        }
+        setGestureStatus('fist', '握拳縮小：縮小宇宙視角中', '#818cf8');
+      } else {
+        resetZoomHold();
+        // 星星波動已改由「偵測人走動方向」觸發，手部移動時僅留下細微流星粒子
+        if (Math.hypot(smoothPalmX - lastRippleX, smoothPalmY - lastRippleY) > 12) {
+          spawnHandParticles(smoothPalmX, smoothPalmY, '196, 181, 253', moveDx, moveDy, 2);
+          lastRippleX = smoothPalmX;
+          lastRippleY = smoothPalmY;
+        }
+        if (isWalkingActive()) {
+          setGestureStatus('walk', `偵測人流方向：${walkDirectionLabel}`, '#c4b5fd');
+        } else {
+          setGestureStatus('idle', '偵測到手部（張開放大｜握拳縮小｜👌捏合拖曳｜走動波動）', '#a78bfa');
+        }
+      }
+      drawHandPreview(videoEl, lm);
+    }
+
+    function toggleHandTracking() {
+      if (handTrackingActive) {
+        stopHandTracking();
+        showToast('已關閉手勢互動與走動波動');
+      } else {
+        startHandTracking(false);
+      }
+    }
+
+    async function startHandTracking(autoEnter = false) {
+      if (handTrackingActive) return;
+      if (handAutoRetryTimer) {
+        clearTimeout(handAutoRetryTimer);
+        handAutoRetryTimer = null;
+      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showToast(autoEnter
+          ? '已進入投影星海模式（目前環境不支援攝影機偵測）'
+          : '此瀏覽器或非 HTTPS 環境不支援攝影機偵測');
+        return;
+      }
+      if (typeof Hands === 'undefined') {
+        if (autoEnter && document.body.classList.contains('projection-mode') && handAutoRetryCount < 10) {
+          handAutoRetryCount++;
+          if (handAutoRetryCount === 1) {
+            showToast('已進入投影星海模式，等待偵測元件載入…');
+          }
+          handAutoRetryTimer = setTimeout(() => {
+            handAutoRetryTimer = null;
+            if (!handTrackingActive && document.body.classList.contains('projection-mode')) {
+              startHandTracking(true);
+            }
+          }, 350);
+          return;
+        }
+        handAutoRetryCount = 0;
+        showToast('手勢辨識元件載入中，請稍候再試…');
+        return;
+      }
+      handAutoRetryCount = 0;
+
+      const token = ++handSessionToken;
+      const videoEl = document.getElementById('handVideoInput');
+      try {
+        showToast(autoEnter
+          ? '已進入投影星海模式，正在自動啟動互動偵測…（按 ESC 退出）'
+          : '正在啟動攝影機與互動偵測…');
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' },
+          audio: false
+        });
+        if (token !== handSessionToken) {
+          stream.getTracks().forEach(t => t.stop());
+          return;
+        }
+        handStream = stream;
+        videoEl.srcObject = stream;
+        await videoEl.play();
+
+        if (!handDetector) {
+          handDetector = new Hands({
+            locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/${file}`
+          });
+          handDetector.setOptions({
+            maxNumHands: 1,
+            modelComplexity: 1,
+            minDetectionConfidence: 0.6,
+            minTrackingConfidence: 0.55
+          });
+          handDetector.onResults(handleHandResults);
+        }
+
+        handTrackingActive = true;
+        handDetected = false;
+        hasPrevPalm = false;
+        isPinching = false;
+        lastHandSeenTs = Date.now();
+        resetWalkingMotionState();
+        updateHandControlUI();
+        setGestureStatus('idle', '等待偵測（張開放大｜握拳縮小｜👌捏合拖曳｜走動波動）', '#c4b5fd');
+        showToast('🖐️ 投影互動已啟動！張開放大、握拳縮小、👌捏合拖曳、走動觸發星海波動');
+
+        const processLoop = async () => {
+          if (!handTrackingActive || token !== handSessionToken) return;
+          if (videoEl.readyState >= 2) {
+            const nowPerf = performance.now();
+            if (nowPerf - lastMotionSampleTs >= 55) {
+              lastMotionSampleTs = nowPerf;
+              analyzeWalkingMotion(videoEl, nowPerf);
+            }
+            if (!isSendingFrame) {
+              isSendingFrame = true;
+              try {
+                await handDetector.send({ image: videoEl });
+              } catch (e) {
+                console.warn('手部影格辨識略過：', e);
+              } finally {
+                isSendingFrame = false;
+              }
+            }
+          }
+          handRafId = requestAnimationFrame(processLoop);
+        };
+        handRafId = requestAnimationFrame(processLoop);
+      } catch (err) {
+        console.warn('啟動手勢追蹤失敗：', err);
+        if (token === handSessionToken) {
+          stopHandTracking();
+          showToast('無法開啟攝影機，請確認已允許權限並使用 HTTPS');
+        }
+      }
+    }
+
+    function stopHandTracking() {
+      handSessionToken++;
+      if (handAutoRetryTimer) {
+        clearTimeout(handAutoRetryTimer);
+        handAutoRetryTimer = null;
+      }
+      handAutoRetryCount = 0;
+      handTrackingActive = false;
+      handDetected = false;
+      hasPrevPalm = false;
+      isPinching = false;
+      isSendingFrame = false;
+      resetZoomHold();
+      handParticles.length = 0;
+      resetWalkingMotionState();
+
+      if (handRafId) {
+        cancelAnimationFrame(handRafId);
+        handRafId = null;
+      }
+      if (handStream) {
+        handStream.getTracks().forEach(t => t.stop());
+        handStream = null;
+      }
+      const videoEl = document.getElementById('handVideoInput');
+      if (videoEl) videoEl.srcObject = null;
+
+      const pCanvas = document.getElementById('handPreviewCanvas');
+      if (pCanvas) {
+        const pCtx = pCanvas.getContext('2d');
+        pCtx.clearRect(0, 0, pCanvas.width, pCanvas.height);
+      }
+
+      lastGestureStatusKey = '';
+      lastGestureStatusText = '';
+      lastZoomBadgeText = '';
+      updateHandControlUI();
+    }
+
+    /* ============================================================
+       10. 後台數據中心 Modal 與統計／匯出／控制設定
+       ============================================================ */
+    function openAdminModal() {
+      document.getElementById('adminModal').classList.remove('hidden');
+      syncSettingsUI();
+      updateSyncStatusUI();
+      switchAdminTab('overview');
+    }
+
+    function closeAdminModal() {
+      const modal = document.getElementById('adminModal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function switchAdminTab(tab) {
+      ['overview', 'questions', 'stars', 'settings'].forEach(key => {
+        const pane = document.getElementById('adminTab-' + key);
+        const btn = document.getElementById('adminTabBtn-' + key);
+        if (pane) pane.classList.toggle('hidden', key !== tab);
+        if (btn) {
+          btn.className = key === tab
+            ? 'admin-tab-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-purple-500/35 text-white'
+            : 'admin-tab-btn px-3.5 py-1.5 rounded-full text-xs font-bold glass-pill text-purple-200';
+        }
+      });
+
+      if (tab === 'overview') renderAdminOverview();
+      if (tab === 'questions') renderAdminQuestionsTable();
+      if (tab === 'stars') renderAdminStarsTable();
+      if (tab === 'settings') {
+        syncSettingsUI();
+        updateSyncStatusUI();
+      }
+    }
+
+    function renderAdminOverview() {
+      const participants = Number(quizStats.participants || 0);
+      const totalAns = Number(quizStats.totalAnswered || 0);
+      const totalCor = Number(quizStats.totalCorrect || 0);
+      const avgScore = totalAns > 0 ? Math.min(5, (totalCor / totalAns) * 5) : 0;
+      const accPct = totalAns > 0 ? Math.round((totalCor / totalAns) * 100) : 0;
+
+      document.getElementById('statParticipants').textContent = participants;
+      document.getElementById('statTotalStars').textContent = starsData.length;
+      document.getElementById('statAvgScore').textContent = avgScore.toFixed(1);
+      document.getElementById('statOverallAcc').textContent = accPct + '%';
+
+      const barsEl = document.getElementById('bankAccuracyBars');
+      if (!barsEl) return;
+      barsEl.innerHTML = QUESTION_BANKS.map(bank => {
+        let attempts = 0;
+        let correct = 0;
+        bank.questions.forEach(q => {
+          const rec = quizStats.qMap && quizStats.qMap[q.id];
+          if (rec) {
+            attempts += Number(rec.attempts ?? rec.answered ?? 0);
+            correct += Number(rec.correct ?? 0);
+          }
+        });
+        const pct = attempts > 0 ? Math.round((correct / attempts) * 100) : 0;
+        return `
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-purple-100 font-medium">${escapeHtml(bank.title)}</span>
+              <span class="text-amber-200 font-bold">${pct}% <span class="text-purple-300/70 font-normal">(${correct}/${attempts})</span></span>
+            </div>
+            <div class="w-full h-2.5 rounded-full bg-slate-900/75 overflow-hidden border border-purple-400/20">
+              <div class="h-full rounded-full bg-gradient-to-r from-indigo-400 via-purple-400 to-amber-300 transition-all duration-500" style="width:${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderAdminQuestionsTable() {
+      const tbody = document.getElementById('questionStatsTbody');
+      if (!tbody) return;
+      const rows = [];
+      QUESTION_BANKS.forEach(bank => {
+        bank.questions.forEach(q => {
+          const rec = (quizStats.qMap && quizStats.qMap[q.id]) || {};
+          const attempts = Number(rec.attempts ?? rec.answered ?? 0);
+          const correct = Number(rec.correct ?? 0);
+          const pct = attempts > 0 ? Math.round((correct / attempts) * 100) : 0;
+          const pctColor = attempts === 0 ? 'text-purple-300/60' : (pct >= 70 ? 'text-emerald-300' : (pct >= 40 ? 'text-amber-200' : 'text-pink-300'));
+          rows.push(`
+            <tr class="hover:bg-white/5">
+              <td class="p-3 font-mono text-amber-200 whitespace-nowrap">${escapeHtml(q.id)}</td>
+              <td class="p-3 text-purple-300 whitespace-nowrap">${escapeHtml(bank.title.split('：')[1] || bank.title)}</td>
+              <td class="p-3">${escapeHtml(q.q)}</td>
+              <td class="p-3 text-right">${attempts}</td>
+              <td class="p-3 text-right">${correct}</td>
+              <td class="p-3 text-right font-bold ${pctColor}">${attempts > 0 ? pct + '%' : '—'}</td>
+            </tr>
+          `);
+        });
+      });
+      tbody.innerHTML = rows.join('');
+    }
+
+    function renderAdminStarsTable() {
+      const tbody = document.getElementById('starRegistryTbody');
+      if (!tbody) return;
+      const q = (document.getElementById('starSearchInput')?.value || '').trim().toLowerCase();
+      const filtered = starsData
+        .filter(s => !q || (s.name || '').toLowerCase().includes(q) || (s.message || '').toLowerCase().includes(q))
+        .slice()
+        .sort((a, b) => (b.ts || 0) - (a.ts || 0));
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="p-6 text-center text-purple-300/70">目前沒有符合條件的星辰紀錄</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(s => {
+        const typeName = STAR_ASSETS[s.type]?.name || '專屬星辰';
+        const safeId = escapeHtml(s.id);
+        const safeColor = escapeHtml(s.color || '#fde047');
+        const timeStr = s.ts ? new Date(s.ts).toLocaleString('zh-TW', { hour12: false }) : '—';
+        return `
+          <tr class="hover:bg-white/5">
+            <td class="p-3 whitespace-nowrap">
+              <span class="inline-flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${safeColor}"></span>
+                <span class="font-bold text-white">${escapeHtml(s.name || '無名星辰')}</span>
+              </span>
+            </td>
+            <td class="p-3 text-purple-200 whitespace-nowrap">${escapeHtml(typeName)}</td>
+            <td class="p-3 text-amber-200 font-bold whitespace-nowrap">${escapeHtml(s.score ?? 5)} / 5</td>
+            <td class="p-3 max-w-[260px] break-words">${s.message ? escapeHtml(s.message) : '<span class="text-purple-300/50">—</span>'}</td>
+            <td class="p-3 text-purple-300/80 whitespace-nowrap">${escapeHtml(timeStr)}</td>
+            <td class="p-3 text-right whitespace-nowrap">
+              <button type="button" data-star-id="${safeId}" onclick="deleteStar(this.dataset.starId, this)" class="px-2.5 py-1 rounded-lg text-[11px] bg-pink-500/20 text-pink-200 border border-pink-400/35 hover:bg-pink-500/35 transition">
+                刪除
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function deleteStar(id, btnEl) {
+      if (!id) return;
+      // 兩段式按鈕確認（不使用 confirm()）
+      if (btnEl && btnEl.dataset.armed !== '1') {
+        btnEl.dataset.armed = '1';
+        btnEl.textContent = '確認刪除?';
+        btnEl.classList.add('bg-pink-500/45', 'text-white');
+        setTimeout(() => {
+          if (btnEl && btnEl.isConnected && btnEl.dataset.armed === '1') {
+            btnEl.dataset.armed = '0';
+            btnEl.textContent = '刪除';
+            btnEl.classList.remove('bg-pink-500/45', 'text-white');
+          }
+        }, 3000);
+        return;
+      }
+
+      starsData = starsData.filter(s => s.id !== id);
+      knownStarIds.delete(id);
+      starWaveMap.delete(id);
+      saveStars();
+
+      if (isFirebaseReady && firebaseDb) {
+        firebaseDb.ref('stars/' + id).remove()
+          .catch(err => console.warn('Firebase 刪除星辰失敗：', err));
+      }
+
+      renderAdminStarsTable();
+      renderAdminOverview();
+      showToast('已從星海中移除該顆星辰');
+    }
+
+    function exportStarsCSV() {
+      try {
+        const escCsv = (val) => '"' + String(val ?? '').replace(/"/g, '""') + '"';
+        const headers = ['星辰ID', '星辰名稱', '類型', '光暈顏色', '測驗分數', '給星海的留言', '建立時間'];
+        const rows = starsData.map(s => [
+          s.id,
+          s.name || '',
+          STAR_ASSETS[s.type]?.name || '專屬星辰',
+          s.color || '',
+          s.score ?? 5,
+          s.message || '',
+          s.ts ? new Date(s.ts).toLocaleString('zh-TW', { hour12: false }) : ''
+        ].map(escCsv).join(','));
+
+        const csv = '\uFEFF' + [headers.map(escCsv).join(','), ...rows].join('\r\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `novastral_stars_${new Date().toISOString().slice(0, 10)}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('已匯出星海名冊 CSV ✨');
+      } catch (err) {
+        console.warn('CSV 匯出失敗：', err);
+        showToast('CSV 匯出失敗，請重試');
+      }
+    }
+
+    function syncSettingsUI() {
+      document.querySelectorAll('.timer-set-btn').forEach(btn => {
+        const active = Number(btn.dataset.sec) === Number(appSettings.timerSec);
+        btn.className = active
+          ? 'timer-set-btn px-4 py-2 rounded-xl text-xs font-bold bg-amber-300/25 text-amber-200 border border-amber-300/50'
+          : 'timer-set-btn px-4 py-2 rounded-xl text-xs font-bold glass-pill text-purple-200';
+      });
+      const bubbleToggle = document.getElementById('toggleMessageBubbles');
+      if (bubbleToggle) bubbleToggle.checked = !!appSettings.showMessageBubbles;
+
+      const scaleSlider = document.getElementById('handsScaleSlider');
+      const scaleVal = document.getElementById('handsScaleVal');
+      if (scaleSlider) scaleSlider.value = appSettings.handsScale;
+      if (scaleVal) scaleVal.textContent = Number(appSettings.handsScale).toFixed(2) + 'x';
+
+      const ySlider = document.getElementById('handsYSlider');
+      const yVal = document.getElementById('handsYVal');
+      if (ySlider) ySlider.value = appSettings.handsY;
+      if (yVal) yVal.textContent = appSettings.handsY + 'px';
+    }
+
+    function setTimerSetting(sec) {
+      appSettings.timerSec = Number(sec) || 20;
+      saveSettings();
+      syncSettingsUI();
+      showToast(`已將每題倒數設為 ${appSettings.timerSec} 秒`);
+    }
+
+    function updateHandsSliders() {
+      const scaleEl = document.getElementById('handsScaleSlider');
+      const yEl = document.getElementById('handsYSlider');
+      if (scaleEl) appSettings.handsScale = parseFloat(scaleEl.value) || 1;
+      if (yEl) appSettings.handsY = parseInt(yEl.value, 10) || 0;
+      applyHandsTransform();
+      syncSettingsUI();
+      saveSettings();
+    }
+
+    /* ============================================================
+       11. 全域事件與啟動初始化
+       ============================================================ */
+    window.addEventListener('resize', resizeSeaCanvas);
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (document.body.classList.contains('projection-mode')) {
+          exitProjectionMode();
+        } else if (!document.getElementById('customizeModal').classList.contains('hidden')) {
+          closeCustomizeModal();
+        } else if (!document.getElementById('adminModal').classList.contains('hidden')) {
+          closeAdminModal();
+        }
+      }
+    });
+
+    function initApp() {
+      loadState();
+      resizeSeaCanvas();
+      initFirebaseSync();
+
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('mode') === 'projection') {
+        enterProjectionMode();
+      }
+
+      if (!seaAnimStarted) {
+        seaAnimStarted = true;
+        requestAnimationFrame(animateSea);
+      }
+    }
+
+    window.onload = function () {
+      initApp();
+    };
+  </script>
+</body>
+</html>
