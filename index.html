@@ -47,6 +47,7 @@
       color: #f8fafc;
       overflow-x: hidden;
       -webkit-overflow-scrolling: touch;
+      isolation: isolate;
     }
 
     /* 觸控體驗最佳化與防止 iOS Safari 聚焦自動放大 */
@@ -60,18 +61,18 @@
     @media (min-width: 768px) {
       input:not([type="checkbox"]):not([type="color"]):not([type="range"]),
       textarea, select {
-        font-size: 0.875rem;
-      }
-    }
-
-    /* 安全區域支援 */
+    /* 安全區域支援與明確圖層順序（確保資訊文字永遠位於背景與星星上方） */
     #mainHeader {
+      position: relative;
+      z-index: 30;
       padding-top: env(safe-area-inset-top);
       padding-left: env(safe-area-inset-left);
       padding-right: env(safe-area-inset-right);
     }
 
     #stageContainer {
+      position: relative;
+      z-index: 20;
       min-height: calc(100vh - 64px);
       min-height: calc(100dvh - 64px - env(safe-area-inset-top));
       padding-left: max(0.875rem, env(safe-area-inset-left));
@@ -151,11 +152,11 @@
     }
     @keyframes floatMascot {
       0%, 100% { transform: translateY(0px) rotate(-1.5deg); }
-      50% { transform: translateY(-13px) rotate(1.5deg); }
-    }
-
-    /* 星海背景預設深藍漸變深空（背景圖改由 Canvas 動態繪製，支援壓暗與隨縮放微微連動） */
+    /* 星海背景預設深藍漸變深空（固定置於最底層 z-index: 0，避免遮擋任何資訊文字） */
     #seaCanvas {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
       background: radial-gradient(circle at 22% 16%, #1c1945 0%, #10132b 48%, #080914 100%);
     }
 
@@ -320,346 +321,19 @@
        ========================================= */
     .creation-stage {
       position: relative;
+      z-index: 10;
       width: min(92vw, 50dvh, 440px);
       aspect-ratio: 1 / 1;
       margin: 0 auto;
       transform-origin: center center;
       will-change: transform, opacity;
     }
-    @media (min-width: 640px) {
-      .creation-stage { width: min(82vw, 58dvh, 520px); }
-    }
-    @media (min-width: 1024px) {
-      .creation-stage { width: 100%; max-width: 460px; }
-    }
-
-    .creation-stage.camera-pan-down {
-      animation: stagePanDown 1.75s cubic-bezier(0.32, 0.01, 0.62, 1) forwards;
-    }
-    @keyframes stagePanDown {
-      0%   { transform: translateY(0) scale(1); opacity: 1; }
-      20%  { transform: translateY(6vh) scale(0.96); opacity: 0.96; }
-      100% { transform: translateY(105vh) scale(0.76); opacity: 0; }
-    }
-
-    /* 層級 10：星塵本體 */
-    #mascotBodyWrap {
-      position: absolute;
-      inset: 0;
-      z-index: 10;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      pointer-events: none;
-      transform-origin: 50% 42%;
-    }
-    #mascotBodyImg {
-      width: 96%;
-      height: 96%;
-      object-fit: contain;
-      filter: drop-shadow(0 12px 30px rgba(129, 140, 248, 0.35));
-      user-select: none;
-      -webkit-user-drag: none;
-    }
-
-    /* 層級 20：金黃色環境光暈 */
-    #goldenAuraLayer {
-      position: absolute;
-      left: 50%;
-      top: 60%;
-      width: 82%;
-      height: 44%;
-      transform: translate(-50%, -50%);
-      z-index: 20;
-      border-radius: 999px;
-      background: radial-gradient(ellipse at center, rgba(253, 224, 71, 0.42) 0%, rgba(250, 204, 21, 0.16) 48%, rgba(250, 204, 21, 0) 76%);
-      filter: blur(18px);
-      pointer-events: none;
-    }
-
-    /* 層級 30：三顆可點擊星辰 */
-    #selectableStarsLayer {
-      position: absolute;
-      inset: 0;
-      z-index: 30;
-      pointer-events: none;
-    }
-    .stage-star-btn {
-      position: absolute;
-      border: none;
-      background: transparent;
-      padding: 0;
-      cursor: pointer;
-      pointer-events: auto;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.25s ease;
-    }
-    .stage-star-btn img {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-      filter: drop-shadow(0 0 14px rgba(253, 224, 71, 0.82)) drop-shadow(0 0 28px rgba(250, 204, 21, 0.42));
-      user-select: none;
-      -webkit-user-drag: none;
-    }
-    .stage-star-btn:hover img,
-    .stage-star-btn.is-selected img {
-      transform: scale(1.14);
-      filter: drop-shadow(0 0 22px rgba(253, 224, 71, 1)) drop-shadow(0 0 42px rgba(253, 224, 71, 0.7));
-    }
-
-    /* 三顆星辰各自位置 */
-    #starSlot1 { left: 10%; top: 47%; width: 25%; height: 25%; }
-    #starSlot2 { left: 38.5%; top: 53%; width: 23%; height: 23%; }
-    #starSlot3 { right: 10%; top: 46%; width: 25%; height: 25%; }
-
-    /* 層級 40：單一置中雙手圖層（絕不鏡像／重複） */
-    #handsLayerSingle {
-      position: absolute;
-      left: 50%;
-      bottom: -2%;
-      width: 96%;
-      z-index: 40;
-      transform: translate(-50%, var(--hands-y)) scale(var(--hands-scale));
-      pointer-events: none;
-      display: flex;
-      justify-content: center;
-      align-items: flex-end;
-    }
-    #handsLayerSingle img {
-      width: 100%;
-      height: auto;
-      object-fit: contain;
-      filter: drop-shadow(0 10px 22px rgba(99, 102, 241, 0.35));
-      user-select: none;
-      -webkit-user-drag: none;
-    }
-
-    /* --- 2.98s 四階段登場動畫 (is-revealing) --- */
-    .creation-stage.is-revealing #selectableStarsLayer .stage-star-btn {
-      pointer-events: none;
-    }
-    .creation-stage.is-revealing #mascotBodyWrap {
-      animation: bodyRevealZoomOut 1.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-    }
-    @keyframes bodyRevealZoomOut {
-      0%   { opacity: 0; transform: scale(2.55) translateY(8%); filter: blur(6px); }
-      28%  { opacity: 1; transform: scale(2.4) translateY(7%); filter: blur(0px); }
-      42%  { opacity: 1; transform: scale(2.35) translateY(6%); }
-      100% { opacity: 1; transform: scale(1) translateY(0%); }
-    }
-
-    .creation-stage.is-revealing #handsLayerSingle {
-      opacity: 0;
-      animation: handsSlideUp 0.8s cubic-bezier(0.22, 1, 0.36, 1) 1.35s forwards;
-    }
-    @keyframes handsSlideUp {
-      0%   { opacity: 0; transform: translate(-50%, calc(var(--hands-y) + 56px)) scale(calc(var(--hands-scale) * 0.92)); }
-      100% { opacity: 1; transform: translate(-50%, var(--hands-y)) scale(var(--hands-scale)); }
-    }
-
-    .creation-stage.is-revealing #goldenAuraLayer {
-      opacity: 0;
-      animation: auraBloom 0.9s ease-out 1.85s forwards;
-    }
-    @keyframes auraBloom {
-      0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.4); }
-      100% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-    }
-
-    .creation-stage.is-revealing #starSlot1 {
-      opacity: 0;
-      animation: starRevealIn 0.72s cubic-bezier(0.2, 0.9, 0.25, 1) 1.90s forwards;
-    }
-    .creation-stage.is-revealing #starSlot2 {
-      opacity: 0;
-      animation: starRevealIn 0.72s cubic-bezier(0.2, 0.9, 0.25, 1) 2.05s forwards;
-    }
-    .creation-stage.is-revealing #starSlot3 {
-      opacity: 0;
-      animation: starRevealIn 0.72s cubic-bezier(0.2, 0.9, 0.25, 1) 2.20s forwards;
-    }
-    @keyframes starRevealIn {
-      0%   { opacity: 0; transform: translateY(24px) scale(0.45); }
-      65%  { opacity: 1; transform: translateY(-6px) scale(1.06); }
-      100% { opacity: 1; transform: translateY(0) scale(1); }
-    }
-
-    /* 登場完成後 (reveal-done)：獨立上下飄動 */
-    .creation-stage.reveal-done #mascotBodyWrap {
-      animation: floatBody 5.2s ease-in-out infinite;
-    }
-    .creation-stage.reveal-done #handsLayerSingle {
-      animation: floatHands 4.4s ease-in-out -1.1s infinite;
-    }
-    .creation-stage.reveal-done #goldenAuraLayer {
-      animation: auraPulse 3.4s ease-in-out infinite;
-    }
-    .creation-stage.reveal-done #starSlot1 {
-      animation: floatStar1 3.7s ease-in-out infinite;
-    }
-    .creation-stage.reveal-done #starSlot2 {
-      animation: floatStar2 4.3s ease-in-out -0.8s infinite;
-    }
-    .creation-stage.reveal-done #starSlot3 {
-      animation: floatStar3 3.9s ease-in-out -1.6s infinite;
-    }
-
-    @keyframes floatBody {
-      0%, 100% { transform: translateY(0px); }
-      50% { transform: translateY(-8px); }
-    }
-    @keyframes floatHands {
-      0%, 100% { transform: translate(-50%, var(--hands-y)) scale(var(--hands-scale)); }
-      50% { transform: translate(-50%, calc(var(--hands-y) - 7px)) scale(var(--hands-scale)); }
-    }
-    @keyframes auraPulse {
-      0%, 100% { opacity: 0.78; transform: translate(-50%, -50%) scale(0.96); }
-      50% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
-    }
-    @keyframes floatStar1 {
-      0%, 100% { transform: translateY(0px) rotate(-2deg); }
-      50% { transform: translateY(-14px) rotate(2.5deg); }
-    }
-    @keyframes floatStar2 {
-      0%, 100% { transform: translateY(0px) rotate(1.5deg); }
-      50% { transform: translateY(-18px) rotate(-2deg); }
-    }
-    @keyframes floatStar3 {
-      0%, 100% { transform: translateY(0px) rotate(-1deg); }
-      50% { transform: translateY(-12px) rotate(3deg); }
-    }
-
-    /* === 修改2：全螢幕釋放飛入宇宙 FX 層 === */
-    #launchFxOverlay {
-      position: fixed;
-      inset: 0;
-      z-index: 60;
-      pointer-events: none;
-      opacity: 0;
-      transition: opacity 0.45s ease;
-    }
-    #launchFxOverlay.active {
-      opacity: 1;
-    }
-    #launchFxCanvas {
-      width: 100%;
-      height: 100%;
-      display: block;
-    }
-
-    /* 後台數據中心 Modal 手機/平板比例 */
-    .admin-modal-card {
-      width: min(96vw, 1080px);
-      height: min(92dvh, 860px);
-    }
-    .admin-tabs-scroll {
-      overflow-x: auto;
-      white-space: nowrap;
-      -webkit-overflow-scrolling: touch;
-      scrollbar-width: none;
-    }
-    .admin-tabs-scroll::-webkit-scrollbar {
-      display: none;
-    }
-    .table-scroll-wrap {
-      overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
-    }
-    .smooth-scroll-y {
-      overflow-y: auto;
-      -webkit-overflow-scrolling: touch;
-    }
-
-    /* 投影模式隱藏所有 UI */
-    body.projection-mode #mainHeader,
-    body.projection-mode #stageContainer,
-    body.projection-mode #starTooltipCard {
-      display: none !important;
-    }
-    body.projection-mode #exitProjectionPill {
-      display: flex !important;
-    }
-
-    /* 投影模式手勢互動控制列、狀態提示與骨架預覽 */
-    body.projection-mode #projectionControlsBar {
-      display: flex !important;
-    }
-    body.projection-mode #gestureStatusPill.is-visible {
-      display: flex !important;
-    }
-    body.projection-mode #handPreviewWrap.is-visible {
-      display: block !important;
-    }
-    #projectionControlsBar {
-      bottom: max(1rem, env(safe-area-inset-bottom));
-      left: max(1rem, env(safe-area-inset-left));
-      max-width: calc(100vw - 9.5rem);
-    }
-    #gestureStatusPill {
-      top: max(1rem, env(safe-area-inset-top));
-    }
-    #handPreviewWrap {
-      bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 3.4rem);
-      left: max(1rem, env(safe-area-inset-left));
-      width: clamp(148px, 20vw, 224px);
-      aspect-ratio: 4 / 3;
-    }
-    #handPreviewCanvas {
-      width: 100%;
-      height: 100%;
-      display: block;
-      object-fit: cover;
-    }
-    .hand-btn-active {
-      background: rgba(253, 224, 71, 0.22) !important;
-      border-color: rgba(253, 224, 71, 0.65) !important;
-      color: #fef08a !important;
-      box-shadow: 0 0 18px rgba(253, 224, 71, 0.28);
-    }
-  </style>
-</head>
-<body class="relative select-none">
-  <!-- 背景即時星海 Canvas -->
-  <canvas id="seaCanvas" class="fixed inset-0 w-full h-full z-0 block"></canvas>
-
-  <!-- 答題專用全螢幕背景圖覆蓋層 -->
-  <div id="quizBgOverlay"></div>
-
-  <!-- 頂部導覽列 -->
-  <header id="mainHeader" class="relative z-30 w-full flex items-center justify-between px-3 sm:px-6 h-16">
-    <div class="flex items-center gap-2 min-w-0 cursor-pointer" onclick="goHome()">
-      <img src="https://i.meee.com.tw/rl0PrUi.png" referrerpolicy="no-referrer" alt="NovAstral" class="w-8 h-8 sm:w-9 sm:h-9 rounded-full object-contain bg-indigo-950/60 p-0.5 border border-purple-400/40 shrink-0" onerror="this.style.display='none'" />
-      <div class="leading-tight truncate">
-        <div class="text-xs sm:text-sm font-bold tracking-wide text-purple-100 truncate">CosmoWeaver</div>
-        <div class="text-[10px] sm:text-xs text-purple-300/80 truncate">@novastral_cw</div>
-      </div>
-    </div>
-
-    <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-      <button id="muteToggleBtn" class="glass-pill header-action-btn rounded-full text-purple-100 hover:bg-purple-500/20 flex items-center justify-center" title="開關音效">
-        <span id="muteIcon">🔊</span>
-      </button>
-      <button onclick="openSeaOfStars(true)" class="glass-pill header-action-btn rounded-full text-purple-100 hover:bg-purple-500/25 flex items-center gap-1">
-        <span>瀏覽星海</span>
-        <span id="headerStarCount" class="px-1.5 py-0.5 text-[10px] rounded-full bg-amber-300/20 text-amber-200 font-bold">0</span>
-      </button>
-      <button onclick="enterProjectionMode()" class="glass-pill header-action-btn rounded-full text-indigo-100 hover:bg-indigo-500/25 hidden sm:flex items-center gap-1">
-        <span>投影星海模式</span>
-      </button>
-      <button onclick="openAdminModal()" class="glass-pill header-action-btn rounded-full text-pink-100 hover:bg-pink-500/25 flex items-center gap-1">
-        <span>後台數據</span>
-      </button>
-    </div>
-  </header>
-
+/* ... existing code ... -->
   <!-- 主舞台容器 -->
   <main id="stageContainer" class="relative z-20 w-full flex flex-col items-center justify-center">
 
-    <!-- 1. 首頁 Landing -->
-    <section id="stageLanding" class="w-full max-w-4xl flex flex-col items-center text-center py-4 sm:py-6 px-2">
+    <!-- 1. 首頁 Landing（文字置於最上層，空白區域透出給星海互動與粒子） -->
+    <section id="stageLanding" class="relative z-20 w-full max-w-4xl flex flex-col items-center text-center py-4 sm:py-6 px-2 pointer-events-none">
       <div class="mb-2 sm:mb-4 px-3 py-1 rounded-full glass-pill text-[11px] sm:text-xs text-amber-200 tracking-wider uppercase">
         ✦ 專輯宣傳互動企劃 • 天體科普挑戰 ✦
       </div>
@@ -682,11 +356,11 @@
 
       <!-- 互動小星星吉祥物與對話氣泡 -->
       <div class="relative flex flex-col items-center mb-5 sm:mb-7">
-        <div id="mascotBubble" class="landing-speech-bubble glass-pill px-4 py-2.5 rounded-2xl text-xs sm:text-sm text-amber-100 mb-3 relative shadow-lg transition-all duration-300">
+        <div id="mascotBubble" class="landing-speech-bubble glass-pill px-4 py-2.5 rounded-2xl text-xs sm:text-sm text-amber-100 mb-3 relative shadow-lg transition-all duration-300 pointer-events-auto">
           點我一下～我會告訴你一個宇宙小秘密喔 ✨
           <span class="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3 h-3 rotate-45 bg-[#10132b] border-r border-b border-purple-400/30"></span>
         </div>
-        <button id="landingMascotBtn" onclick="pokeLandingMascot()" class="landing-mascot-size flex items-center justify-center focus:outline-none cursor-pointer">
+        <button id="landingMascotBtn" onclick="pokeLandingMascot()" class="landing-mascot-size flex items-center justify-center focus:outline-none cursor-pointer pointer-events-auto">
           <img
             src="https://i.meee.com.tw/rl0PrUi.png"
             referrerpolicy="no-referrer"
@@ -698,7 +372,7 @@
       </div>
 
       <!-- 主行動按鈕 -->
-      <div class="flex flex-wrap items-center justify-center gap-3">
+      <div class="flex flex-wrap items-center justify-center gap-3 pointer-events-auto">
         <button onclick="startQuiz()" class="px-8 py-3.5 rounded-full font-bold text-sm sm:text-base text-slate-950 bg-gradient-to-r from-amber-200 via-yellow-300 to-purple-300 shadow-[0_0_28px_rgba(253,224,71,0.45)] hover:scale-105 active:scale-95 transition-transform">
           開始探索星海之旅 →
         </button>
@@ -779,19 +453,21 @@
 
     <!-- 4. 創造專屬星體階段（分層捧星舞台 + 2.98s 四階段登場） -->
     <section id="stageCreatePlanet" class="hidden w-full max-w-xl flex-col items-center text-center py-2 sm:py-4 relative">
-      <div class="w-full flex items-center justify-between px-2 mb-1">
-        <div class="text-left">
-          <div class="text-[11px] text-amber-300 font-bold tracking-wider">星辰誕生儀式</div>
-          <h2 id="creationHeading" class="text-base sm:text-xl font-bold text-white transition-opacity duration-500">挑選一顆屬於你的星辰</h2>
+      <div class="relative z-30 w-full">
+        <div class="w-full flex items-center justify-between px-2 mb-1">
+          <div class="text-left">
+            <div class="text-[11px] text-amber-300 font-bold tracking-wider">星辰誕生儀式</div>
+            <h2 id="creationHeading" class="text-base sm:text-xl font-bold text-white transition-opacity duration-500">挑選一顆屬於你的星辰</h2>
+          </div>
+          <button onclick="replayCreationReveal()" class="glass-pill px-3 py-1.5 rounded-full text-[11px] text-purple-200 hover:bg-purple-500/25 shrink-0">
+            ↺ 重播登場
+          </button>
         </div>
-        <button onclick="replayCreationReveal()" class="glass-pill px-3 py-1.5 rounded-full text-[11px] text-purple-200 hover:bg-purple-500/25 shrink-0">
-          ↺ 重播登場
-        </button>
-      </div>
 
-      <p id="creationHint" class="text-xs text-purple-200/80 mb-2 px-2 transition-opacity duration-500">
-        你可以出發前往你的旅途了！點擊星塵雙手間的三顆星辰之一，為它命名並釋放進共創星海。
-      </p>
+        <p id="creationHint" class="text-xs text-purple-200/80 mb-2 px-2 transition-opacity duration-500">
+          你可以出發前往你的旅途了！點擊星塵雙手間的三顆星辰之一，為它命名並釋放進共創星海。
+        </p>
+      </div>
 
       <!-- 等比例分層互動舞台 -->
       <div id="creationStage" class="creation-stage">
@@ -823,7 +499,7 @@
       </div>
 
       <!-- 底部星辰名稱快速提示按鈕 -->
-      <div class="flex flex-wrap items-center justify-center gap-2 mt-3">
+      <div class="relative z-30 flex flex-wrap items-center justify-center gap-2 mt-3">
         <button onclick="openCustomizeModal(1)" class="glass-pill px-3 py-1.5 rounded-full text-xs text-purple-100 hover:bg-purple-500/25">🪐 幻彩環星</button>
         <button onclick="openCustomizeModal(2)" class="glass-pill px-3 py-1.5 rounded-full text-xs text-pink-100 hover:bg-pink-500/25">☄️ 粉霧隕星</button>
         <button onclick="openCustomizeModal(3)" class="glass-pill px-3 py-1.5 rounded-full text-xs text-amber-100 hover:bg-amber-500/25">⭐ 晨曦暖星</button>
@@ -1248,6 +924,7 @@
             }
           });
           starsData = nextStars;
+          refreshLandingFeaturedStars(true);
           updateHeaderStarCount();
           if (isAdminModalOpen()) {
             renderAdminOverview();
@@ -1265,6 +942,13 @@
             knownStarIds.add(raw.id);
             const star = buildLocalStarFromRecord(raw);
             starsData.push(star);
+            if (landingFeaturedStarIds.length < 5) {
+              if (!landingFeaturedStarIds.includes(star.id)) landingFeaturedStarIds.push(star.id);
+            } else if (isLandingStageActive() && initialCloudLoadDone) {
+              // 首頁維持最多 5 顆，同時讓剛登場的新星辰可以被看見
+              landingFeaturedStarIds.pop();
+              landingFeaturedStarIds.unshift(star.id);
+            }
             updateHeaderStarCount();
 
             if (isAdminModalOpen()) {
@@ -1286,6 +970,7 @@
             if (!removedId) return;
             knownStarIds.delete(removedId);
             starsData = starsData.filter(s => s.id !== removedId);
+            refreshLandingFeaturedStars(false);
             updateHeaderStarCount();
             if (isAdminModalOpen()) {
               renderAdminOverview();
@@ -1348,6 +1033,7 @@
             knownStarIds.add(s.id);
           }
         });
+        refreshLandingFeaturedStars(false);
         saveStars();
         renderAdminStarsTable();
         renderAdminOverview();
@@ -1450,64 +1136,56 @@
     };
 
     let starsData = [];
+    let landingFeaturedStarIds = [];
     let quizStats = { participants: 0, totalCorrect: 0, totalAnswered: 0, qMap: {} };
 
-    let soundMuted = false;
-    let audioCtx = null;
+    function isLandingStageActive() {
+      if (document.body.classList.contains('projection-mode')) return false;
+      const el = document.getElementById('stageLanding');
+      return !!(el && !el.classList.contains('hidden'));
+    }
 
-    // 測驗狀態
-    let currentQuizList = [];
-    let currentQIdx = 0;
-    let currentScore = 0;
-    let currentAnswersLog = [];
-    let timerInterval = null;
-    let timeLeft = 20;
-    let isAnswered = false;
+    function pickRandomStars(list, count) {
+      if (!Array.isArray(list) || list.length === 0) return [];
+      const arr = list.slice();
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr.slice(0, count);
+    }
 
-    // 創造星體狀態
-    let selectedStarType = 1;
-    let selectedColor = '#fde047';
-    let revealTimer = null;
-    let highlightStarId = null;
-    let highlightUntil = 0;
+    function refreshLandingFeaturedStars(forceReshuffle = false) {
+      if (!Array.isArray(starsData) || starsData.length === 0) {
+        landingFeaturedStarIds = [];
+        return;
+      }
+      if (forceReshuffle) {
+        landingFeaturedStarIds = pickRandomStars(starsData, 5).map(s => s.id);
+        return;
+      }
+      const validIds = new Set(starsData.map(s => s.id));
+      landingFeaturedStarIds = landingFeaturedStarIds
+        .filter((id, idx, arr) => validIds.has(id) && arr.indexOf(id) === idx)
+        .slice(0, 5);
+      const targetCount = Math.min(5, starsData.length);
+      if (landingFeaturedStarIds.length < targetCount) {
+        const chosenSet = new Set(landingFeaturedStarIds);
+        const candidates = starsData.filter(s => !chosenSet.has(s.id));
+        pickRandomStars(candidates, targetCount - landingFeaturedStarIds.length)
+          .forEach(s => landingFeaturedStarIds.push(s.id));
+      }
+    }
 
-    // 預載星辰貼圖
-    const loadedStarSprites = {};
-    Object.keys(STAR_ASSETS).forEach(k => {
-      const img = new Image();
-      img.referrerPolicy = 'no-referrer';
-      img.src = STAR_ASSETS[k].url;
-      loadedStarSprites[k] = img;
-    });
-
-    // 預載星海背景圖（壓暗融合深藍深空並隨縮放微微連動）
-    const seaBgImg = new Image();
-    seaBgImg.referrerPolicy = 'no-referrer';
-    seaBgImg.src = 'https://i.meee.com.tw/xHuG8uj.jpg';
-
-    function loadState() {
-      try {
-        const s = JSON.parse(localStorage.getItem(STORAGE_KEYS.settings));
-        if (s) appSettings = { ...appSettings, ...s };
-      } catch (e) {}
-
-      try {
-        const st = JSON.parse(localStorage.getItem(STORAGE_KEYS.stats));
-        if (st) quizStats = st;
-      } catch (e) {}
-
-      try {
-        const list = JSON.parse(localStorage.getItem(STORAGE_KEYS.stars));
-        if (Array.isArray(list) && list.length > 0) {
-          starsData = list;
-        } else if (!isFirebaseConfigured()) {
-          // 僅在尚未設定雲端且本地無資料時使用示範星辰
-          starsData = DEMO_SEED_STARS.map(s => ({ ...s }));
-          localStorage.setItem(STORAGE_KEYS.stars, JSON.stringify(starsData));
-        }
+    function getActiveSeaStars() {
+      if (!isLandingStageActive()) return starsData;
+      refreshLandingFeaturedStars(false);
+      const idSet = new Set(landingFeaturedStarIds);
+      return starsData.filter(s => idSet.has(s.id));
+    }
         starsData.forEach(s => knownStarIds.add(s.id));
       } catch (e) {}
-
+      refreshLandingFeaturedStars(true);
       applyHandsTransform();
       updateHeaderStarCount();
     }
@@ -1539,6 +1217,7 @@
       bc.onmessage = (ev) => {
         if (ev.data?.type === 'stars_updated' && !isFirebaseReady) {
           try { starsData = JSON.parse(localStorage.getItem(STORAGE_KEYS.stars)) || starsData; } catch (e) {}
+          refreshLandingFeaturedStars(false);
           updateHeaderStarCount();
         }
         if (ev.data?.type === 'stats_updated' && !isFirebaseReady) {
@@ -1649,6 +1328,8 @@
       const quizBg = document.getElementById('quizBgOverlay');
       if (id === 'stageQuiz') quizBg.classList.add('active');
       else quizBg.classList.remove('active');
+
+      hideTooltip();
     }
 
     function showToast(msg) {
@@ -1673,6 +1354,7 @@
 
     function goHome() {
       clearInterval(timerInterval);
+      refreshLandingFeaturedStars(true);
       showStage('stageLanding');
     }
 
@@ -2198,750 +1880,201 @@
     const handParticles = [];
     const walkWaves = [];
 
-    // 觀眾走動方向偵測（輕量鏡像背景差分＋移動質心，僅於本機端運算）
-    const FLOW_W = 48;
-    const FLOW_H = 36;
-    const walkFlowCanvas = document.createElement('canvas');
-    walkFlowCanvas.width = FLOW_W;
-    walkFlowCanvas.height = FLOW_H;
-    const walkFlowCtx = walkFlowCanvas.getContext('2d', { willReadFrequently: true });
-    let bgGrayFrame = null;
-    let hasPrevMotion = false;
-    let prevMotionCx = 0.5;
-    let prevMotionCy = 0.5;
-    let smoothMotionX = 0.5;
-    let smoothMotionY = 0.5;
-    let walkDirSmoothX = 0;
-    let walkDirSmoothY = 0;
-    let noMotionFrames = 0;
-    let lastMotionSampleTs = 0;
-    let lastWalkSeenTs = 0;
-    let lastWalkWaveSpawnTs = 0;
-    let motionDetected = false;
-    let walkDirectionLabel = '';
-
-    // 手部追蹤狀態與游標光暈
-    let handTrackingActive = false;
-    let handDetected = false;
-    let showHandPreview = true;
-    let handDetector = null;
-    let handStream = null;
-    let handRafId = null;
-    let handSessionToken = 0;
-    let isSendingFrame = false;
-    let smoothPalmX = 0;
-    let smoothPalmY = 0;
-    let hasPrevPalm = false;
-    let isPinching = false;
-    let lastRippleX = 0;
-    let lastRippleY = 0;
-    let lastHandSeenTs = 0;
-    let lastZoomBadgeText = '';
-    let currentGestureMode = 'idle';
-    let lastGestureStatusKey = '';
-    let lastGestureStatusText = '';
-    let handCursorAlpha = 0;
-    let handAutoRetryTimer = null;
-    let handAutoRetryCount = 0;
-    let seaAnimStarted = false;
-
-    // 縮放手勢持續加速追蹤狀態
-    let zoomHoldGesture = null;
-    let zoomHoldStartTs = 0;
-    let lastZoomStepTs = 0;
-
-    const HAND_CONNECTIONS = [
-      [0, 1], [1, 2], [2, 3], [3, 4],
-      [0, 5], [5, 6], [6, 7], [7, 8],
-      [5, 9], [9, 10], [10, 11], [11, 12],
-      [9, 13], [13, 14], [14, 15], [15, 16],
-      [13, 17], [17, 18], [18, 19], [19, 20],
-      [0, 17]
+    // 首頁專屬互動飄動粒子（柔和漂流、滑鼠／觸控撥動、微光星軌連線與點擊星爆）
+    const LANDING_PARTICLE_COLORS = [
+      '253, 224, 71',
+      '167, 139, 250',
+      '129, 140, 248',
+      '244, 114, 182',
+      '224, 231, 255'
     ];
+    let landingParticles = [];
+    const landingSparkParticles = [];
+    let landingFxAlpha = 1;
+    let landingPointerX = 0;
+    let landingPointerY = 0;
+    let landingPointerActive = false;
+    let landingLastPointerTs = 0;
+    let landingLastSparkX = -999;
+    let landingLastSparkY = -999;
 
-    function wrapMod(n, m) {
-      return ((n % m) + m) % m;
-    }
-
-    function getStarWave(id) {
-      let wv = starWaveMap.get(id);
-      if (!wv) {
-        wv = { x: 0, y: 0, vx: 0, vy: 0 };
-        starWaveMap.set(id, wv);
-      }
-      return wv;
-    }
-
-    function clampCameraTargets() {
-      targetZoom = Math.max(0.45, Math.min(2.8, targetZoom));
-      const W = window.innerWidth;
-      const H = window.innerHeight;
-      const zoomExtra = Math.max(0, targetZoom - 1);
-      const maxPanX = Math.max(120, W * 0.5 * zoomExtra + 120);
-      const maxPanY = Math.max(100, H * 0.5 * zoomExtra + 100);
-      targetPanX = Math.max(-maxPanX, Math.min(maxPanX, targetPanX));
-      targetPanY = Math.max(-maxPanY, Math.min(maxPanY, targetPanY));
-    }
-
-    function drawRoundedRectPath(ctx, x, y, w, h, r) {
-      const rr = Math.min(r, w / 2, h / 2);
-      ctx.beginPath();
-      ctx.moveTo(x + rr, y);
-      ctx.lineTo(x + w - rr, y);
-      ctx.quadraticCurveTo(x + w, y, x + w, y + rr);
-      ctx.lineTo(x + w, y + h - rr);
-      ctx.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
-      ctx.lineTo(x + rr, y + h);
-      ctx.quadraticCurveTo(x, y + h, x, y + h - rr);
-      ctx.lineTo(x, y + rr);
-      ctx.quadraticCurveTo(x, y, x + rr, y);
-      ctx.closePath();
-    }
-
-    function resizeSeaCanvas() {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const W = window.innerWidth;
-      const H = window.innerHeight;
-      seaCanvas.width = Math.max(1, Math.floor(W * dpr));
-      seaCanvas.height = Math.max(1, Math.floor(H * dpr));
-      seaCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-      if (bgStars.length === 0) {
-        const count = Math.min(180, Math.max(90, Math.round((W * H) / 10000)));
-        bgStars = Array.from({ length: count }, () => ({
-          x: Math.random() * W,
-          y: Math.random() * H,
-          r: 0.7 + Math.random() * 1.9,
-          phase: Math.random() * Math.PI * 2,
-          speed: 0.012 + Math.random() * 0.025,
-          waveX: 0,
-          waveY: 0,
-          waveVx: 0,
-          waveVy: 0
-        }));
+    function initOrResizeLandingParticles(W, H) {
+      if (landingParticles.length === 0) {
+        const count = Math.min(68, Math.max(32, Math.round((W * H) / 22000)));
+        landingParticles = Array.from({ length: count }, () => {
+          const baseVx = (Math.random() - 0.5) * 0.28;
+          const baseVy = -0.14 - Math.random() * 0.34;
+          return {
+            x: Math.random() * W,
+            y: Math.random() * H,
+            vx: baseVx,
+            vy: baseVy,
+            baseVx,
+            baseVy,
+            size: 1.3 + Math.random() * 2.5,
+            phase: Math.random() * Math.PI * 2,
+            twinkleSpeed: 0.02 + Math.random() * 0.032,
+            swayAmp: 0.12 + Math.random() * 0.22,
+            rgb: LANDING_PARTICLE_COLORS[Math.floor(Math.random() * LANDING_PARTICLE_COLORS.length)],
+            isSparkle: Math.random() > 0.66
+          };
+        });
       } else {
-        bgStars.forEach(s => {
-          s.x = wrapMod(s.x, W);
-          s.y = wrapMod(s.y, H);
+        landingParticles.forEach(p => {
+          p.x = wrapMod(p.x, W);
+          p.y = wrapMod(p.y, H);
         });
       }
-      clampCameraTargets();
     }
 
-    function animateSea() {
-      const W = window.innerWidth;
-      const H = window.innerHeight;
-      const nowMs = Date.now();
-
-      // 投影互動 6 秒無人操作後自動緩慢復原至全景
-      if (handTrackingActive && !handDetected && !isWalkingActive() && (nowMs - lastHandSeenTs > 6000)) {
-        targetZoom += (1 - targetZoom) * 0.012;
-        targetPanX += (0 - targetPanX) * 0.015;
-        targetPanY += (0 - targetPanY) * 0.015;
-      }
-
-      camZoom += (targetZoom - camZoom) * 0.1;
-      camPanX += (targetPanX - camPanX) * 0.12;
-      camPanY += (targetPanY - camPanY) * 0.12;
-
-      if (handTrackingActive) {
-        const badgeText = camZoom.toFixed(2) + 'x';
-        if (badgeText !== lastZoomBadgeText) {
-          const badgeEl = document.getElementById('gestureZoomBadge');
-          if (badgeEl) badgeEl.textContent = badgeText;
-          lastZoomBadgeText = badgeText;
-        }
-      }
-
-      // 1) 深藍漸變深空基底（近似最初的深邃宇宙色調）
-      const baseSky = seaCtx.createRadialGradient(W * 0.22, H * 0.16, 10, W * 0.5, H * 0.5, Math.max(W, H) * 0.9);
-      baseSky.addColorStop(0, '#1c1945');
-      baseSky.addColorStop(0.48, '#10132b');
-      baseSky.addColorStop(1, '#080914');
-      seaCtx.fillStyle = baseSky;
-      seaCtx.fillRect(0, 0, W, H);
-
-      // 2) 動態繪製壓暗後的背景圖，隨 camZoom 微微縮放與視差平移（保留足夠邊界避免縮小時露邊）
-      if (seaBgImg.complete && seaBgImg.naturalWidth > 0 && seaBgImg.naturalHeight > 0) {
-        const imgRatio = seaBgImg.naturalWidth / seaBgImg.naturalHeight;
-        const viewRatio = W / Math.max(1, H);
-        let drawW, drawH;
-        if (viewRatio > imgRatio) {
-          drawW = W;
-          drawH = W / imgRatio;
-        } else {
-          drawH = H;
-          drawW = H * imgRatio;
-        }
-        const bgScale = Math.max(1.03, Math.min(1.52, 1.14 + (camZoom - 1) * 0.19));
-        drawW *= bgScale;
-        drawH *= bgScale;
-
-        const maxShiftX = Math.max(0, (drawW - W) * 0.48);
-        const maxShiftY = Math.max(0, (drawH - H) * 0.48);
-        const shiftX = Math.max(-maxShiftX, Math.min(maxShiftX, camPanX * 0.08));
-        const shiftY = Math.max(-maxShiftY, Math.min(maxShiftY, camPanY * 0.08));
-
-        seaCtx.save();
-        seaCtx.globalAlpha = 0.5;
-        seaCtx.drawImage(seaBgImg, (W - drawW) / 2 + shiftX, (H - drawH) / 2 + shiftY, drawW, drawH);
-        seaCtx.restore();
-      }
-
-      // 3) 深藍色壓暗漸層遮罩，將背景色調統一沉降至深邃深空
-      const darkVeil = seaCtx.createRadialGradient(W * 0.22, H * 0.16, 10, W * 0.5, H * 0.5, Math.max(W, H) * 0.88);
-      darkVeil.addColorStop(0, 'rgba(28, 25, 69, 0.30)');
-      darkVeil.addColorStop(0.5, 'rgba(16, 19, 43, 0.48)');
-      darkVeil.addColorStop(1, 'rgba(8, 9, 20, 0.68)');
-      seaCtx.fillStyle = darkVeil;
-      seaCtx.fillRect(0, 0, W, H);
-
-      // 4) 細微水彩星雲光暈點綴
-      const neb1 = seaCtx.createRadialGradient(W * 0.2, H * 0.18, 20, W * 0.25, H * 0.22, Math.max(W, H) * 0.6);
-      neb1.addColorStop(0, 'rgba(167, 139, 250, 0.12)');
-      neb1.addColorStop(0.55, 'rgba(99, 102, 241, 0.05)');
-      neb1.addColorStop(1, 'rgba(8, 9, 20, 0)');
-      seaCtx.fillStyle = neb1;
-      seaCtx.fillRect(0, 0, W, H);
-
-      const neb2 = seaCtx.createRadialGradient(W * 0.82, H * 0.76, 20, W * 0.78, H * 0.72, Math.max(W, H) * 0.52);
-      neb2.addColorStop(0, 'rgba(244, 114, 182, 0.07)');
-      neb2.addColorStop(0.55, 'rgba(253, 224, 71, 0.025)');
-      neb2.addColorStop(1, 'rgba(8, 9, 20, 0)');
-      seaCtx.fillStyle = neb2;
-      seaCtx.fillRect(0, 0, W, H);
-
-      // 更新由觀眾走動觸發的星海波動浪紋
-      updateWalkWaves();
-
-      // 背景閃爍繁星（支援視差縮放／拖曳無限循環與走動波動回彈）
-      bgStars.forEach(s => {
-        s.phase += s.speed;
-        const pxOff = (s.x - W / 2) * (1 + (camZoom - 1) * 0.42) + W / 2 + camPanX * 0.38;
-        const pyOff = (s.y - H / 2) * (1 + (camZoom - 1) * 0.42) + H / 2 + camPanY * 0.38;
-        const baseBx = wrapMod(pxOff, W);
-        const baseBy = wrapMod(pyOff, H);
-
-        for (let i = 0; i < walkWaves.length; i++) {
-          const f = computeWalkWaveForce(walkWaves[i], baseBx, baseBy, 0.45);
-          if (f) {
-            s.waveVx += f.fx;
-            s.waveVy += f.fy;
-          }
-        }
-
-        s.waveVx += -s.waveX * 0.03;
-        s.waveVy += -s.waveY * 0.03;
-        s.waveVx *= 0.89;
-        s.waveVy *= 0.89;
-        s.waveX = Math.max(-60, Math.min(60, s.waveX + s.waveVx));
-        s.waveY = Math.max(-60, Math.min(60, s.waveY + s.waveVy));
-
-        const bx = baseBx + s.waveX;
-        const by = baseBy + s.waveY;
-        const a = 0.25 + (Math.sin(s.phase) + 1) * 0.35;
-        seaCtx.fillStyle = `rgba(255,255,255,${a})`;
-        seaCtx.beginPath();
-        seaCtx.arc(bx, by, s.r * (0.9 + 0.14 * camZoom), 0, Math.PI * 2);
-        seaCtx.fill();
-      });
-
-      // 套用投影視角縮放與平移轉換繪製玩家共創星辰
-      seaCtx.save();
-      starsData.forEach(st => {
-        st.x += st.vx;
-        st.y += st.vy;
-        if (st.x < 0.06 || st.x > 0.94) st.vx *= -1;
-        if (st.y < 0.1 || st.y > 0.88) st.vy *= -1;
-
-        const wv = getStarWave(st.id);
-        const sx = (st.x * W + wv.x - W / 2) * camZoom + W / 2 + camPanX;
-        const sy = (st.y * H + wv.y - H / 2) * camZoom + H / 2 + camPanY;
-
-        for (let i = 0; i < walkWaves.length; i++) {
-          const f = computeWalkWaveForce(walkWaves[i], sx, sy, 1);
-          if (f) {
-            wv.vx += f.fx / camZoom;
-            wv.vy += f.fy / camZoom;
-          }
-        }
-
-        wv.vx += -wv.x * 0.028;
-        wv.vy += -wv.y * 0.028;
-        wv.vx *= 0.88;
-        wv.vy *= 0.88;
-        wv.x = Math.max(-130, Math.min(130, wv.x + wv.vx));
-        wv.y = Math.max(-130, Math.min(130, wv.y + wv.vy));
-
-        const baseSize = (st.size || 42) * camZoom;
-        st._screenX = sx;
-        st._screenY = sy;
-        st._screenR = baseSize * 0.54;
-
-        // 略過完全在視窗外的星辰
-        if (sx < -160 || sx > W + 160 || sy < -160 || sy > H + 160) return;
-
-        const starColor = st.color || '#fde047';
-        const isHighlighted = (st.id === highlightStarId && nowMs < highlightUntil);
-        const isHovered = (hoveredStar && hoveredStar.id === st.id);
-
-        // 新登場星辰金色脈衝光環
-        if (isHighlighted) {
-          const pulse = (Math.sin(nowMs * 0.008) + 1) * 0.5;
-          seaCtx.save();
-          seaCtx.strokeStyle = `rgba(253, 224, 71, ${0.42 + pulse * 0.5})`;
-          seaCtx.lineWidth = 2.4;
-          seaCtx.beginPath();
-          seaCtx.arc(sx, sy, baseSize * (0.72 + pulse * 0.42), 0, Math.PI * 2);
-          seaCtx.stroke();
-          seaCtx.restore();
-        }
-
-        // 外圍光暈
-        const glowR = baseSize * (isHovered ? 1.55 : 1.28);
-        const glow = seaCtx.createRadialGradient(sx, sy, 2, sx, sy, glowR);
-        glow.addColorStop(0, starColor + 'aa');
-        glow.addColorStop(0.45, starColor + '44');
-        glow.addColorStop(1, 'rgba(0,0,0,0)');
-        seaCtx.fillStyle = glow;
-        seaCtx.beginPath();
-        seaCtx.arc(sx, sy, glowR, 0, Math.PI * 2);
-        seaCtx.fill();
-
-        // 星辰貼圖（尚未載入完成則以發光圓球備援）
-        const sprite = loadedStarSprites[st.type] || loadedStarSprites[1];
-        const drawSize = isHovered ? baseSize * 1.16 : baseSize;
-        if (sprite && sprite.complete && sprite.naturalWidth > 0) {
-          seaCtx.drawImage(sprite, sx - drawSize / 2, sy - drawSize / 2, drawSize, drawSize);
-        } else {
-          seaCtx.fillStyle = starColor;
-          seaCtx.beginPath();
-          seaCtx.arc(sx, sy, drawSize * 0.34, 0, Math.PI * 2);
-          seaCtx.fill();
-        }
-
-        // 星辰名稱標籤
-        const labelFontSize = Math.max(10, Math.min(15, 11 * Math.pow(camZoom, 0.35)));
-        seaCtx.font = `600 ${labelFontSize}px "Space Grotesk", "Noto Sans TC", sans-serif`;
-        seaCtx.textAlign = 'center';
-        seaCtx.textBaseline = 'top';
-        seaCtx.fillStyle = 'rgba(8, 9, 20, 0.72)';
-        seaCtx.fillText(st.name || '無名星辰', sx + 1, sy + drawSize * 0.5 + 3);
-        seaCtx.fillStyle = isHighlighted ? '#fef08a' : 'rgba(248, 250, 252, 0.92)';
-        seaCtx.fillText(st.name || '無名星辰', sx, sy + drawSize * 0.5 + 2);
-
-        // 留言氣泡（可於後台切換顯示）
-        if (appSettings.showMessageBubbles && st.message) {
-          const msgText = st.message.length > 18 ? st.message.slice(0, 17) + '…' : st.message;
-          const bFont = Math.max(9.5, Math.min(13, 10.5 * Math.pow(camZoom, 0.25)));
-          seaCtx.font = `400 ${bFont}px "Noto Sans TC", sans-serif`;
-          const tw = seaCtx.measureText(msgText).width;
-          const padX = 9;
-          const bw = tw + padX * 2;
-          const bh = bFont + 10;
-          const bx = sx - bw / 2;
-          const by = sy - drawSize * 0.5 - bh - 6;
-
-          drawRoundedRectPath(seaCtx, bx, by, bw, bh, bh / 2);
-          seaCtx.fillStyle = 'rgba(16, 19, 43, 0.68)';
-          seaCtx.fill();
-          seaCtx.strokeStyle = isHighlighted ? 'rgba(253, 224, 71, 0.65)' : 'rgba(167, 139, 250, 0.35)';
-          seaCtx.lineWidth = 1;
-          seaCtx.stroke();
-
-          seaCtx.textBaseline = 'middle';
-          seaCtx.fillStyle = 'rgba(254, 243, 199, 0.95)';
-          seaCtx.fillText(msgText, sx, by + bh / 2 + 0.5);
-        }
-      });
-      seaCtx.restore();
-
-      // 螢幕空間：繪製隨著觀眾走動方向掃過的微光星海波浪
-      drawWalkWaves(seaCtx);
-
-      // 螢幕空間：繪製手勢移動後方的流星感小粒子（稍縱即逝，主光點維持不變）
-      for (let i = handParticles.length - 1; i >= 0; i--) {
-        const pt = handParticles[i];
-        pt.x += pt.vx;
-        pt.y += pt.vy;
-        pt.vx *= 0.94;
-        pt.vy *= 0.94;
-        pt.life--;
-        if (pt.life <= 0) {
-          handParticles.splice(i, 1);
-          continue;
-        }
-        const ratio = pt.life / pt.maxLife;
-        const alpha = ratio * ratio * 0.92;
-        const tailX = pt.x - pt.vx * pt.tailScale * (0.45 + ratio * 0.55);
-        const tailY = pt.y - pt.vy * pt.tailScale * (0.45 + ratio * 0.55);
-
-        seaCtx.save();
-        // 細緻流星尾跡
-        const tailGrad = seaCtx.createLinearGradient(tailX, tailY, pt.x, pt.y);
-        tailGrad.addColorStop(0, `rgba(${pt.rgb}, 0)`);
-        tailGrad.addColorStop(0.62, `rgba(${pt.rgb}, ${alpha * 0.65})`);
-        tailGrad.addColorStop(1, `rgba(255, 255, 255, ${alpha})`);
-        seaCtx.strokeStyle = tailGrad;
-        seaCtx.lineWidth = Math.max(0.7, pt.size * ratio * 1.15);
-        seaCtx.lineCap = 'round';
-        seaCtx.beginPath();
-        seaCtx.moveTo(tailX, tailY);
-        seaCtx.lineTo(pt.x, pt.y);
-        seaCtx.stroke();
-
-        // 流星頭部微光星點
-        seaCtx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
-        seaCtx.beginPath();
-        seaCtx.arc(pt.x, pt.y, Math.max(0.6, pt.size * 0.72 * ratio), 0, Math.PI * 2);
-        seaCtx.fill();
-        seaCtx.restore();
-      }
-
-      // 螢幕空間：繪製偵測到的手掌光暈游標
-      const targetCursorAlpha = (handTrackingActive && handDetected) ? 0.9 : 0;
-      handCursorAlpha += (targetCursorAlpha - handCursorAlpha) * 0.14;
-      if (handCursorAlpha > 0.02) {
-        const haloColor = currentGestureMode === 'pinch'
-          ? '244, 114, 182'
-          : (currentGestureMode === 'open'
-            ? '253, 224, 71'
-            : (currentGestureMode === 'fist' ? '129, 140, 248' : '167, 139, 250'));
-        const g = seaCtx.createRadialGradient(smoothPalmX, smoothPalmY, 3, smoothPalmX, smoothPalmY, 38);
-        g.addColorStop(0, `rgba(${haloColor}, ${0.55 * handCursorAlpha})`);
-        g.addColorStop(0.55, `rgba(${haloColor}, ${0.18 * handCursorAlpha})`);
-        g.addColorStop(1, `rgba(${haloColor}, 0)`);
-        seaCtx.fillStyle = g;
-        seaCtx.beginPath();
-        seaCtx.arc(smoothPalmX, smoothPalmY, 38, 0, Math.PI * 2);
-        seaCtx.fill();
-      }
-
-      requestAnimationFrame(animateSea);
-    }
-
-    function findStarAt(clientX, clientY) {
-      for (let i = starsData.length - 1; i >= 0; i--) {
-        const st = starsData[i];
-        if (typeof st._screenX !== 'number' || typeof st._screenY !== 'number') continue;
-        const hitR = Math.max(26, (st._screenR || 22) + 8);
-        if (Math.hypot(clientX - st._screenX, clientY - st._screenY) <= hitR) {
-          return st;
-        }
-      }
-      return null;
-    }
-
-    function showTooltipForStar(st, clientX, clientY) {
-      if (document.body.classList.contains('projection-mode')) return;
-      const card = document.getElementById('starTooltipCard');
-      if (!card || !st) return;
-
-      document.getElementById('ttColorDot').style.backgroundColor = st.color || '#fde047';
-      document.getElementById('ttName').textContent = st.name || '無名星辰';
-      document.getElementById('ttScore').textContent = `${st.score ?? 5} / 5`;
-      document.getElementById('ttType').textContent = STAR_ASSETS[st.type]?.name || '專屬星辰';
-      document.getElementById('ttMessage').textContent = st.message ? `「${st.message}」` : '這位旅人靜靜地留下了星光。';
-
-      card.classList.remove('hidden');
-      const rect = card.getBoundingClientRect();
-      const pad = 12;
-      let left = clientX + 16;
-      let top = clientY - rect.height - 12;
-      if (left + rect.width + pad > window.innerWidth) {
-        left = Math.max(pad, window.innerWidth - rect.width - pad);
-      }
-      if (left < pad) left = pad;
-      if (top < pad) top = Math.min(window.innerHeight - rect.height - pad, clientY + 18);
-      if (top < pad) top = pad;
-
-      card.style.left = left + 'px';
-      card.style.top = top + 'px';
-    }
-
-    function hideTooltip() {
-      const card = document.getElementById('starTooltipCard');
-      if (card) card.classList.add('hidden');
-      hoveredStar = null;
-    }
-
-    seaCanvas.addEventListener('mousemove', (e) => {
-      if (document.body.classList.contains('projection-mode')) {
-        seaCanvas.style.cursor = 'default';
-        return;
-      }
-      const st = findStarAt(e.clientX, e.clientY);
-      hoveredStar = st;
-      if (st) {
-        seaCanvas.style.cursor = 'pointer';
-        showTooltipForStar(st, e.clientX, e.clientY);
-      } else {
-        seaCanvas.style.cursor = 'default';
-        hideTooltip();
-      }
-    });
-
-    seaCanvas.addEventListener('mouseleave', () => {
-      hideTooltip();
-    });
-
-    seaCanvas.addEventListener('click', (e) => {
-      if (document.body.classList.contains('projection-mode')) return;
-      const st = findStarAt(e.clientX, e.clientY);
-      hoveredStar = st;
-      if (st) {
-        showTooltipForStar(st, e.clientX, e.clientY);
-      } else {
-        hideTooltip();
-      }
-    });
-
-    seaCanvas.addEventListener('dblclick', () => {
-      if (document.body.classList.contains('projection-mode')) {
-        resetProjectionView(true);
-      }
-    });
-
-    seaCanvas.addEventListener('touchstart', (e) => {
-      if (document.body.classList.contains('projection-mode') || !e.touches || e.touches.length === 0) return;
-      const t = e.touches[0];
-      const st = findStarAt(t.clientX, t.clientY);
-      hoveredStar = st;
-      if (st) {
-        showTooltipForStar(st, t.clientX, t.clientY);
-      } else {
-        hideTooltip();
-      }
-    }, { passive: true });
-
-    /* ============================================================
-       9. 投影模式與即時手勢／走動方向星海波動互動
-       ============================================================ */
-    function enterProjectionMode() {
-      hideTooltip();
-      closeAdminModal();
-      closeCustomizeModal();
-      document.body.classList.add('projection-mode');
-      updateHandControlUI();
-      if (!handTrackingActive) {
-        startHandTracking(true);
-      } else {
-        showToast('已進入投影星海模式（按 ESC 或右下角按鈕退出）');
-      }
-    }
-
-    function exitProjectionMode() {
-      document.body.classList.remove('projection-mode');
-      stopHandTracking();
-      resetProjectionView(false);
-    }
-
-    function resetProjectionView(notify = false) {
-      targetZoom = 1;
-      targetPanX = 0;
-      targetPanY = 0;
-      starWaveMap.clear();
-      walkWaves.length = 0;
-      handParticles.length = 0;
-      if (notify) showToast('↺ 已重置星海視角');
-    }
-
-    function setGestureStatus(mode, text, dotColor = '#c4b5fd') {
-      currentGestureMode = mode;
-      if (mode === lastGestureStatusKey && text === lastGestureStatusText) return;
-      lastGestureStatusKey = mode;
-      lastGestureStatusText = text;
-
-      const textEl = document.getElementById('gestureStatusText');
-      const dotEl = document.getElementById('gestureStatusDot');
-      if (textEl) textEl.textContent = text;
-      if (dotEl) dotEl.style.backgroundColor = dotColor;
-    }
-
-    function updateHandControlUI() {
-      const btn = document.getElementById('toggleHandBtn');
-      const icon = document.getElementById('toggleHandIcon');
-      const label = document.getElementById('toggleHandLabel');
-      const previewBtn = document.getElementById('toggleHandPreviewBtn');
-      const previewWrap = document.getElementById('handPreviewWrap');
-      const statusPill = document.getElementById('gestureStatusPill');
-
-      if (btn) btn.classList.toggle('hand-btn-active', handTrackingActive);
-      if (icon) icon.textContent = handTrackingActive ? '🟢' : '🖐️';
-      if (label) label.textContent = handTrackingActive ? '關閉手勢互動' : '開啟手勢互動';
-
-      if (previewBtn) {
-        previewBtn.classList.toggle('hidden', !handTrackingActive);
-        previewBtn.classList.toggle('flex', handTrackingActive);
-        previewBtn.classList.toggle('hand-btn-active', handTrackingActive && showHandPreview);
-      }
-      if (previewWrap) {
-        previewWrap.classList.toggle('is-visible', handTrackingActive && showHandPreview);
-      }
-      if (statusPill) {
-        statusPill.classList.toggle('is-visible', handTrackingActive);
-      }
-    }
-
-    function toggleHandPreview() {
-      showHandPreview = !showHandPreview;
-      updateHandControlUI();
-    }
-
-    // 產生稍縱即逝的流星感小粒子，沿著手勢移動的反方向飄散
-    function spawnHandParticles(x, y, rgb = '196, 181, 253', moveDx = 0, moveDy = 0, count = 3) {
-      const moveSpeed = Math.hypot(moveDx, moveDy);
-      const baseVx = moveSpeed > 0.5 ? (-moveDx / moveSpeed) * Math.min(2.6, 0.9 + moveSpeed * 0.14) : 0;
-      const baseVy = moveSpeed > 0.5 ? (-moveDy / moveSpeed) * Math.min(2.6, 0.9 + moveSpeed * 0.14) : 0;
-
+    function spawnLandingSparkles(x, y, count = 2, burst = false) {
       for (let i = 0; i < count; i++) {
         const angle = Math.random() * Math.PI * 2;
-        const spread = 0.35 + Math.random() * 1.1;
-        const jitterR = Math.random() * 8;
-        const vx = baseVx + Math.cos(angle) * spread;
-        const vy = baseVy + Math.sin(angle) * spread;
-        const maxLife = 16 + Math.floor(Math.random() * 14);
-        handParticles.push({
-          x: x + Math.cos(angle) * jitterR,
-          y: y + Math.sin(angle) * jitterR,
-          vx,
-          vy,
-          tailScale: 5.5 + Math.random() * 4.5,
-          size: 1.0 + Math.random() * 1.6,
+        const speed = burst ? (0.9 + Math.random() * 2.8) : (0.25 + Math.random() * 0.95);
+        const maxLife = burst ? (26 + Math.floor(Math.random() * 18)) : (22 + Math.floor(Math.random() * 16));
+        landingSparkParticles.push({
+          x: x + (Math.random() - 0.5) * (burst ? 10 : 12),
+          y: y + (Math.random() - 0.5) * (burst ? 10 : 12),
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - (burst ? 0.25 : 0.4),
+          size: (burst ? 1.8 : 1.1) + Math.random() * 1.9,
           life: maxLife,
           maxLife,
-          rgb
+          rgb: LANDING_PARTICLE_COLORS[Math.floor(Math.random() * LANDING_PARTICLE_COLORS.length)],
+          isSparkle: Math.random() > 0.5
         });
       }
-      if (handParticles.length > 90) {
-        handParticles.splice(0, handParticles.length - 90);
+      if (landingSparkParticles.length > 110) {
+        landingSparkParticles.splice(0, landingSparkParticles.length - 110);
       }
     }
 
-    function resetWalkingMotionState() {
-      bgGrayFrame = null;
-      hasPrevMotion = false;
-      prevMotionCx = 0.5;
-      prevMotionCy = 0.5;
-      smoothMotionX = 0.5;
-      smoothMotionY = 0.5;
-      walkDirSmoothX = 0;
-      walkDirSmoothY = 0;
-      noMotionFrames = 0;
-      lastMotionSampleTs = 0;
-      lastWalkSeenTs = 0;
-      lastWalkWaveSpawnTs = 0;
-      motionDetected = false;
-      walkDirectionLabel = '';
+    function drawMiniFourPointStar(ctx, x, y, r) {
+      ctx.beginPath();
+      ctx.moveTo(x, y - r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.quadraticCurveTo(x, y, x, y + r);
+      ctx.quadraticCurveTo(x, y, x - r, y);
+      ctx.quadraticCurveTo(x, y, x, y - r);
+      ctx.closePath();
+      ctx.fill();
     }
 
-    function isWalkingActive() {
-      return motionDetected && (Date.now() - lastWalkSeenTs < 1200);
-    }
-
-    function getWalkDirectionLabel(dx, dy) {
-      if (Math.abs(dx) >= Math.abs(dy) * 0.7) {
-        return dx > 0 ? '向右走動 ➔ 星海波動' : '向左走動 ← 星海波動';
+    function updateAndDrawLandingParticles(ctx, W, H, nowMs) {
+      const targetAlpha = isLandingStageActive() ? 1 : 0;
+      landingFxAlpha += (targetAlpha - landingFxAlpha) * 0.08;
+      if (landingFxAlpha < 0.01) {
+        if (!targetAlpha && landingSparkParticles.length > 0) landingSparkParticles.length = 0;
+        return;
       }
-      return dy > 0 ? '向下移動 ↓ 星海波動' : '向上移動 ↑ 星海波動';
-    }
 
-    function spawnWalkWave(originX, originY, dirX, dirY, speedMag, energyRatio) {
-      const W = window.innerWidth;
-      const H = window.innerHeight;
-      const speed = 6.2 + Math.min(speedMag * 260, 8.8);
-      const maxLife = Math.max(70, Math.round((Math.max(W, H) * 1.12) / speed));
-      const strength = Math.min(3.6, 1.25 + speedMag * 78 + energyRatio * 4.5);
+      const pointerNear = landingPointerActive && (nowMs - landingLastPointerTs < 2800);
+      const nearNodes = [];
 
-      walkWaves.push({
-        originX,
-        originY,
-        dirX,
-        dirY,
-        speed,
-        frontPos: -30,
-        width: 140 + Math.min(energyRatio * 360, 80),
-        spread: Math.max(W, H) * 0.52,
-        strength,
-        phase: Math.random() * Math.PI * 2,
-        life: maxLife,
-        maxLife
-      });
-
-      if (walkWaves.length > 8) walkWaves.shift();
-    }
-
-    function updateWalkWaves() {
-      for (let i = walkWaves.length - 1; i >= 0; i--) {
-        const w = walkWaves[i];
-        w.frontPos += w.speed;
-        w.phase += 0.14;
-        w.life--;
-        if (w.life <= 0) walkWaves.splice(i, 1);
-      }
-    }
-
-    function computeWalkWaveForce(wave, sx, sy, scale) {
-      const crestX = wave.originX + wave.dirX * wave.frontPos;
-      const crestY = wave.originY + wave.dirY * wave.frontPos;
-      const dx = sx - crestX;
-      const dy = sy - crestY;
-      const dAlong = dx * wave.dirX + dy * wave.dirY;
-      if (Math.abs(dAlong) >= wave.width) return null;
-
-      const dPerp = -dx * wave.dirY + dy * wave.dirX;
-      const perpFade = Math.exp(-(dPerp * dPerp) / (2 * wave.spread * wave.spread));
-      if (perpFade < 0.05) return null;
-
-      const normAlong = dAlong / wave.width;
-      const alongBell = Math.cos(normAlong * Math.PI * 0.5);
-      const lifeRatio = wave.life / wave.maxLife;
-      const envelope = alongBell * alongBell * perpFade * lifeRatio;
-      const perpSway = Math.sin(wave.phase + dPerp * 0.016 + normAlong * Math.PI) * 0.55;
-      const mag = wave.strength * envelope * scale;
-
-      return {
-        fx: (wave.dirX - wave.dirY * perpSway) * mag,
-        fy: (wave.dirY + wave.dirX * perpSway) * mag
-      };
-    }
-
-    function drawWalkWaves(ctx) {
-      if (walkWaves.length === 0) return;
       ctx.save();
-      ctx.lineCap = 'round';
-      for (let i = 0; i < walkWaves.length; i++) {
-        const w = walkWaves[i];
-        const lifeRatio = w.life / w.maxLife;
-        // 將波浪線條改為柔和半透明（降低峰值不透明度並細化筆觸）
-        const alpha = Math.sin(Math.min(1, 1 - lifeRatio) * Math.PI) * lifeRatio * 0.09;
-        if (alpha < 0.004) continue;
+      for (let i = 0; i < landingParticles.length; i++) {
+        const p = landingParticles[i];
+        p.phase += p.twinkleSpeed;
 
-        const crestX = w.originX + w.dirX * w.frontPos;
-        const crestY = w.originY + w.dirY * w.frontPos;
-        const perpX = -w.dirY;
-        const perpY = w.dirX;
-        const halfLen = w.spread * 0.9;
-        const x1 = crestX - perpX * halfLen;
-        const y1 = crestY - perpY * halfLen;
-        const x2 = crestX + perpX * halfLen;
-        const y2 = crestY + perpY * halfLen;
-        const ctrlX = crestX + w.dirX * (46 + Math.sin(w.phase) * 14);
-        const ctrlY = crestY + w.dirY * (46 + Math.sin(w.phase) * 14);
+        // 輕柔回歸基礎飄移速度，加上細微水平擺盪
+        p.vx += (p.baseVx + Math.sin(p.phase * 0.7) * p.swayAmp * 0.25 - p.vx) * 0.04;
+        p.vy += (p.baseVy - p.vy) * 0.04;
 
-        const grad = ctx.createLinearGradient(x1, y1, x2, y2);
-        grad.addColorStop(0, 'rgba(167, 139, 250, 0)');
-        grad.addColorStop(0.28, `rgba(196, 181, 253, ${alpha * 0.35})`);
-        grad.addColorStop(0.5, `rgba(253, 224, 71, ${alpha})`);
-        grad.addColorStop(0.72, `rgba(165, 180, 252, ${alpha * 0.35})`);
-        grad.addColorStop(1, 'rgba(129, 140, 248, 0)');
+        let glowBoost = 0;
+        if (pointerNear) {
+          const dx = p.x - landingPointerX;
+          const dy = p.y - landingPointerY;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 135) {
+            const safeDist = Math.max(1, dist);
+            const force = (1 - dist / 135);
+            const nx = dx / safeDist;
+            const ny = dy / safeDist;
+            // 滑鼠／觸控靠近時產生柔和旋繞推力與微光增強
+            p.vx += (nx * 0.28 - ny * 0.1) * force;
+            p.vy += (ny * 0.28 + nx * 0.1) * force;
+            glowBoost = force * 0.55;
+          }
+          if (dist < 165 && nearNodes.length < 16) {
+            nearNodes.push(p);
+          }
+        }
 
-        ctx.strokeStyle = grad;
-        ctx.lineWidth = 2.2;
+        p.x = wrapMod(p.x + p.vx, W);
+        p.y = wrapMod(p.y + p.vy, H);
+
+        const twinkle = 0.32 + (Math.sin(p.phase) + 1) * 0.28;
+        const alpha = Math.min(0.95, twinkle + glowBoost) * landingFxAlpha;
+        const drawR = p.size * (1 + glowBoost * 0.55);
+
+        const g = ctx.createRadialGradient(p.x, p.y, 0.2, p.x, p.y, drawR * 4.2);
+        g.addColorStop(0, `rgba(${p.rgb}, ${alpha * 0.85})`);
+        g.addColorStop(0.45, `rgba(${p.rgb}, ${alpha * 0.22})`);
+        g.addColorStop(1, `rgba(${p.rgb}, 0)`);
+        ctx.fillStyle = g;
         ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.quadraticCurveTo(ctrlX, ctrlY, x2, y2);
-        ctx.stroke();
+        ctx.arc(p.x, p.y, drawR * 4.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(1, alpha * 1.1)})`;
+        if (p.isSparkle) {
+          drawMiniFourPointStar(ctx, p.x, p.y, drawR * 1.45);
+        } else {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, Math.max(0.8, drawR * 0.62), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // 指標附近的柔和星座微光連線
+      if (pointerNear && nearNodes.length > 1) {
+        ctx.lineWidth = 0.9;
+        for (let i = 0; i < nearNodes.length; i++) {
+          for (let j = i + 1; j < nearNodes.length; j++) {
+            const a = nearNodes[i];
+            const b = nearNodes[j];
+            const d = Math.hypot(a.x - b.x, a.y - b.y);
+            if (d < 98) {
+              const lineAlpha = (1 - d / 98) * 0.22 * landingFxAlpha;
+              ctx.strokeStyle = `rgba(196, 181, 253, ${lineAlpha})`;
+              ctx.beginPath();
+              ctx.moveTo(a.x, a.y);
+              ctx.lineTo(b.x, b.y);
+              ctx.stroke();
+            }
+          }
+        }
+      }
+
+      // 指標滑動尾塵與點擊星芒爆發粒子
+      for (let i = landingSparkParticles.length - 1; i >= 0; i--) {
+        const sp = landingSparkParticles[i];
+        sp.x += sp.vx;
+        sp.y += sp.vy;
+        sp.vx *= 0.95;
+        sp.vy *= 0.95;
+        sp.life--;
+        if (sp.life <= 0) {
+          landingSparkParticles.splice(i, 1);
+          continue;
+        }
+        const ratio = sp.life / sp.maxLife;
+        const alpha = ratio * ratio * 0.92 * landingFxAlpha;
+        const r = Math.max(0.6, sp.size * (0.45 + ratio * 0.7));
+
+        ctx.fillStyle = `rgba(${sp.rgb}, ${alpha * 0.55})`;
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, r * 2.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+        if (sp.isSparkle) {
+          drawMiniFourPointStar(ctx, sp.x, sp.y, r * 1.4);
+        } else {
+          ctx.beginPath();
+          ctx.arc(sp.x, sp.y, r * 0.7, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
       ctx.restore();
     }
@@ -3207,11 +2340,225 @@
         if (isWalkingActive()) {
           setGestureStatus('walk', `偵測人流方向：${walkDirectionLabel}`, '#c4b5fd');
         } else {
-          setGestureStatus('idle', '等待偵測（張開放大｜握拳縮小｜👌捏合拖曳｜走動波動）', '#c4b5fd');
-        }
-        drawHandPreview(videoEl, null);
-        return;
+        bgStars.forEach(s => {
+          s.x = wrapMod(s.x, W);
+          s.y = wrapMod(s.y, H);
+        });
       }
+      initOrResizeLandingParticles(W, H);
+      clampCameraTargets();
+    }
+        const a = 0.25 + (Math.sin(s.phase) + 1) * 0.35;
+        seaCtx.fillStyle = `rgba(255,255,255,${a})`;
+        seaCtx.beginPath();
+        seaCtx.arc(bx, by, s.r * (0.9 + 0.14 * camZoom), 0, Math.PI * 2);
+        seaCtx.fill();
+      });
+
+      // 首頁飄動互動粒子（繪製於星辰與資訊文字下方，營造層次與互動感）
+      updateAndDrawLandingParticles(seaCtx, W, H, nowMs);
+
+      // 更新所有星辰漂浮座標，並僅繪製當前可見星辰（首頁為隨機 5 顆，星海與投影模式為全部）
+      const activeStars = getActiveSeaStars();
+      const activeIdSet = new Set(activeStars.map(s => s.id));
+      const starRenderList = [];
+
+      starsData.forEach(st => {
+        st.x += st.vx;
+        st.y += st.vy;
+        if (st.x < 0.06 || st.x > 0.94) st.vx *= -1;
+        if (st.y < 0.1 || st.y > 0.88) st.vy *= -1;
+
+        if (!activeIdSet.has(st.id)) return;
+
+        const wv = getStarWave(st.id);
+        const sx = (st.x * W + wv.x - W / 2) * camZoom + W / 2 + camPanX;
+        const sy = (st.y * H + wv.y - H / 2) * camZoom + H / 2 + camPanY;
+
+        for (let i = 0; i < walkWaves.length; i++) {
+          const f = computeWalkWaveForce(walkWaves[i], sx, sy, 1);
+          if (f) {
+            wv.vx += f.fx / camZoom;
+            wv.vy += f.fy / camZoom;
+          }
+        }
+
+        wv.vx += -wv.x * 0.028;
+        wv.vy += -wv.y * 0.028;
+        wv.vx *= 0.88;
+        wv.vy *= 0.88;
+        wv.x = Math.max(-130, Math.min(130, wv.x + wv.vx));
+        wv.y = Math.max(-130, Math.min(130, wv.y + wv.vy));
+
+        const baseSize = (st.size || 42) * camZoom;
+        st._screenX = sx;
+        st._screenY = sy;
+        st._screenR = baseSize * 0.54;
+
+        // 略過完全在視窗外的星辰
+        if (sx < -160 || sx > W + 160 || sy < -160 || sy > H + 160) return;
+
+        const isHighlighted = (st.id === highlightStarId && nowMs < highlightUntil);
+        const isHovered = (hoveredStar && hoveredStar.id === st.id);
+        const drawSize = isHovered ? baseSize * 1.16 : baseSize;
+        starRenderList.push({ st, sx, sy, baseSize, drawSize, isHighlighted, isHovered });
+      });
+
+      // 第一層：繪製星星本體、光暈與脈衝環（統一置於資訊文字層下方）
+      seaCtx.save();
+      starRenderList.forEach(({ st, sx, sy, baseSize, drawSize, isHighlighted, isHovered }) => {
+        const starColor = st.color || '#fde047';
+
+        // 新登場星辰金色脈衝光環
+        if (isHighlighted) {
+          const pulse = (Math.sin(nowMs * 0.008) + 1) * 0.5;
+          seaCtx.save();
+          seaCtx.strokeStyle = `rgba(253, 224, 71, ${0.42 + pulse * 0.5})`;
+          seaCtx.lineWidth = 2.4;
+          seaCtx.beginPath();
+          seaCtx.arc(sx, sy, baseSize * (0.72 + pulse * 0.42), 0, Math.PI * 2);
+          seaCtx.stroke();
+          seaCtx.restore();
+        }
+
+        // 外圍光暈
+        const glowR = baseSize * (isHovered ? 1.55 : 1.28);
+        const glow = seaCtx.createRadialGradient(sx, sy, 2, sx, sy, glowR);
+        glow.addColorStop(0, starColor + 'aa');
+        glow.addColorStop(0.45, starColor + '44');
+        glow.addColorStop(1, 'rgba(0,0,0,0)');
+        seaCtx.fillStyle = glow;
+        seaCtx.beginPath();
+        seaCtx.arc(sx, sy, glowR, 0, Math.PI * 2);
+        seaCtx.fill();
+
+        // 星辰貼圖（尚未載入完成則以發光圓球備援）
+        const sprite = loadedStarSprites[st.type] || loadedStarSprites[1];
+        if (sprite && sprite.complete && sprite.naturalWidth > 0) {
+          seaCtx.drawImage(sprite, sx - drawSize / 2, sy - drawSize / 2, drawSize, drawSize);
+        } else {
+          seaCtx.fillStyle = starColor;
+          seaCtx.beginPath();
+          seaCtx.arc(sx, sy, drawSize * 0.34, 0, Math.PI * 2);
+          seaCtx.fill();
+        }
+      });
+      seaCtx.restore();
+
+      // 中間視覺層：走動波浪、手勢流星粒子與光暈游標（皆位於資訊文字層下方）
+      drawWalkWaves(seaCtx);
+
+      // 螢幕空間：繪製手勢移動後方的流星感小粒子（稍縱即逝，主光點維持不變）
+      for (let i = handParticles.length - 1; i >= 0; i--) {
+        const pt = handParticles[i];
+        pt.x += pt.vx;
+        pt.y += pt.vy;
+        pt.vx *= 0.94;
+        pt.vy *= 0.94;
+        pt.life--;
+        if (pt.life <= 0) {
+          handParticles.splice(i, 1);
+          continue;
+        }
+        const ratio = pt.life / pt.maxLife;
+        const alpha = ratio * ratio * 0.92;
+        const tailX = pt.x - pt.vx * pt.tailScale * (0.45 + ratio * 0.55);
+        const tailY = pt.y - pt.vy * pt.tailScale * (0.45 + ratio * 0.55);
+
+        seaCtx.save();
+        // 細緻流星尾跡
+        const tailGrad = seaCtx.createLinearGradient(tailX, tailY, pt.x, pt.y);
+        tailGrad.addColorStop(0, `rgba(${pt.rgb}, 0)`);
+        tailGrad.addColorStop(0.62, `rgba(${pt.rgb}, ${alpha * 0.65})`);
+        tailGrad.addColorStop(1, `rgba(255, 255, 255, ${alpha})`);
+        seaCtx.strokeStyle = tailGrad;
+        seaCtx.lineWidth = Math.max(0.7, pt.size * ratio * 1.15);
+        seaCtx.lineCap = 'round';
+        seaCtx.beginPath();
+        seaCtx.moveTo(tailX, tailY);
+        seaCtx.lineTo(pt.x, pt.y);
+        seaCtx.stroke();
+
+        // 流星頭部微光星點
+        seaCtx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+        seaCtx.beginPath();
+        seaCtx.arc(pt.x, pt.y, Math.max(0.6, pt.size * 0.72 * ratio), 0, Math.PI * 2);
+        seaCtx.fill();
+        seaCtx.restore();
+      }
+
+      // 螢幕空間：繪製偵測到的手掌光暈游標
+      const targetCursorAlpha = (handTrackingActive && handDetected) ? 0.9 : 0;
+      handCursorAlpha += (targetCursorAlpha - handCursorAlpha) * 0.14;
+      if (handCursorAlpha > 0.02) {
+        const haloColor = currentGestureMode === 'pinch'
+          ? '244, 114, 182'
+          : (currentGestureMode === 'open'
+            ? '253, 224, 71'
+            : (currentGestureMode === 'fist' ? '129, 140, 248' : '167, 139, 250'));
+        const g = seaCtx.createRadialGradient(smoothPalmX, smoothPalmY, 3, smoothPalmX, smoothPalmY, 38);
+        g.addColorStop(0, `rgba(${haloColor}, ${0.55 * handCursorAlpha})`);
+        g.addColorStop(0.55, `rgba(${haloColor}, ${0.18 * handCursorAlpha})`);
+        g.addColorStop(1, `rgba(${haloColor}, 0)`);
+        seaCtx.fillStyle = g;
+        seaCtx.beginPath();
+        seaCtx.arc(smoothPalmX, smoothPalmY, 38, 0, Math.PI * 2);
+        seaCtx.fill();
+      }
+
+      // 最上層（Canvas 內）：統一繪製所有星辰名稱與留言氣泡，避免被其他星體或光暈遮擋
+      seaCtx.save();
+      starRenderList.forEach(({ st, sx, sy, drawSize, isHighlighted }) => {
+        const labelFontSize = Math.max(10, Math.min(15, 11 * Math.pow(camZoom, 0.35)));
+        seaCtx.font = `600 ${labelFontSize}px "Space Grotesk", "Noto Sans TC", sans-serif`;
+        seaCtx.textAlign = 'center';
+        seaCtx.textBaseline = 'top';
+        seaCtx.fillStyle = 'rgba(8, 9, 20, 0.72)';
+        seaCtx.fillText(st.name || '無名星辰', sx + 1, sy + drawSize * 0.5 + 3);
+        seaCtx.fillStyle = isHighlighted ? '#fef08a' : 'rgba(248, 250, 252, 0.92)';
+        seaCtx.fillText(st.name || '無名星辰', sx, sy + drawSize * 0.5 + 2);
+
+        // 留言氣泡（可於後台切換顯示）
+        if (appSettings.showMessageBubbles && st.message) {
+          const msgText = st.message.length > 18 ? st.message.slice(0, 17) + '…' : st.message;
+          const bFont = Math.max(9.5, Math.min(13, 10.5 * Math.pow(camZoom, 0.25)));
+          seaCtx.font = `400 ${bFont}px "Noto Sans TC", sans-serif`;
+          const tw = seaCtx.measureText(msgText).width;
+          const padX = 9;
+          const bw = tw + padX * 2;
+          const bh = bFont + 10;
+          const bx = sx - bw / 2;
+          const by = sy - drawSize * 0.5 - bh - 6;
+
+          drawRoundedRectPath(seaCtx, bx, by, bw, bh, bh / 2);
+          seaCtx.fillStyle = 'rgba(16, 19, 43, 0.74)';
+          seaCtx.fill();
+          seaCtx.strokeStyle = isHighlighted ? 'rgba(253, 224, 71, 0.65)' : 'rgba(167, 139, 250, 0.35)';
+          seaCtx.lineWidth = 1;
+          seaCtx.stroke();
+
+          seaCtx.textBaseline = 'middle';
+          seaCtx.fillStyle = 'rgba(254, 243, 199, 0.95)';
+          seaCtx.fillText(msgText, sx, by + bh / 2 + 0.5);
+        }
+      });
+      seaCtx.restore();
+
+      requestAnimationFrame(animateSea);
+    }
+
+    function findStarAt(clientX, clientY) {
+      const activeStars = getActiveSeaStars();
+      for (let i = activeStars.length - 1; i >= 0; i--) {
+        const st = activeStars[i];
+        if (typeof st._screenX !== 'number' || typeof st._screenY !== 'number') continue;
+        const hitR = Math.max(26, (st._screenR || 22) + 8);
+        if (Math.hypot(clientX - st._screenX, clientY - st._screenY) <= hitR) {
+          return st;
+        }
+      }
+      return null;
+    }
 
       const W = window.innerWidth;
       const H = window.innerHeight;
@@ -3631,6 +2978,7 @@
       starsData = starsData.filter(s => s.id !== id);
       knownStarIds.delete(id);
       starWaveMap.delete(id);
+      refreshLandingFeaturedStars(false);
       saveStars();
 
       if (isFirebaseReady && firebaseDb) {
@@ -3717,16 +3065,31 @@
        ============================================================ */
     window.addEventListener('resize', resizeSeaCanvas);
 
-    window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') {
-        if (document.body.classList.contains('projection-mode')) {
-          exitProjectionMode();
-        } else if (!document.getElementById('customizeModal').classList.contains('hidden')) {
-          closeCustomizeModal();
-        } else if (!document.getElementById('adminModal').classList.contains('hidden')) {
-          closeAdminModal();
-        }
+    // 首頁飄動粒子滑鼠／觸控互動監聽（不阻塞任何按鈕與點擊事件）
+    window.addEventListener('pointermove', (e) => {
+      if (!isLandingStageActive()) return;
+      landingPointerX = e.clientX;
+      landingPointerY = e.clientY;
+      landingPointerActive = true;
+      landingLastPointerTs = Date.now();
+      if (Math.hypot(e.clientX - landingLastSparkX, e.clientY - landingLastSparkY) > 18) {
+        spawnLandingSparkles(e.clientX, e.clientY, 1, false);
+        landingLastSparkX = e.clientX;
+        landingLastSparkY = e.clientY;
       }
+    }, { passive: true });
+
+    window.addEventListener('pointerdown', (e) => {
+      if (!isLandingStageActive()) return;
+      landingPointerX = e.clientX;
+      landingPointerY = e.clientY;
+      landingPointerActive = true;
+      landingLastPointerTs = Date.now();
+      spawnLandingSparkles(e.clientX, e.clientY, 10, true);
+    }, { passive: true });
+
+    window.addEventListener('pointerleave', () => {
+      landingPointerActive = false;
     });
 
     function initApp() {
